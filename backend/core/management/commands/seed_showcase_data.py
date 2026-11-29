@@ -390,6 +390,18 @@ class Command(BaseCommand):
     def _slug(self, value):
         return re.sub(r"[^a-z0-9]+", "_", str(value).lower()).strip("_") or "sample"
 
+    STATION_TAGS = {
+        "Division Office - Lucena City": "SDO",
+        "LCNHS": "LCNHS",
+        "South 1": "SOUTH1",
+        "West 1": "WEST1",
+        "North 1": "NORTH1",
+        "East 1": "EAST1",
+    }
+
+    def _station_tag(self, school_name):
+        return self.STATION_TAGS.get(school_name, self._slug(school_name).replace("_", "").upper()[:12])
+
     def _aware(self, value):
         return timezone.make_aware(datetime.combine(value, time(hour=12)))
 
@@ -486,7 +498,7 @@ class Command(BaseCommand):
             tin_no=f"{self.rng.randint(100, 999)}-{self.rng.randint(100, 999)}-{self.rng.randint(100, 999)}-000",
             philhealth_no=f"{self.rng.randint(10, 99)}-{self.rng.randint(100000000, 999999999)}-{self.rng.randint(1, 9)}",
             pagibig_id=f"{self.rng.randint(1000, 9999)}-{self.rng.randint(1000, 9999)}-{self.rng.randint(1000, 9999)}",
-            agency_employee_no=f"2026-{self._slug(school_name).upper()}-{len(self.employees) + 1:04d}",
+            agency_employee_no=f"2026-{self._station_tag(school_name)}-{len(self.employees) + 1:04d}",
             position=position,
             department=department,
             school=self.schools[school_name],
@@ -1043,15 +1055,18 @@ class Command(BaseCommand):
             and employee.user.role in (Role.TEACHING, Role.NON_TEACHING, Role.PRINCIPAL)
             and employee.salary < self.salary_grades[26].amount
         ]
-        co_maker = self.users["superintendent"].employee_profile
+        co_maker_default = self.users["superintendent"].employee_profile
         status_plan = []
         for status in LOAN_STATUSES:
             status_plan.extend([status] * 8)
 
         for index, status in enumerate(status_plan):
             employee = applicants[index % len(applicants)]
-            co_maker_pool = [cand for cand in applicants if cand.pk != employee.pk]
-            co_maker = co_maker_pool[(index + 3) % len(co_maker_pool)] if co_maker_pool else co_maker
+            eligible_co_makers = [
+                cand for cand in applicants
+                if cand.pk != employee.pk and (cand.salary or 0) >= (employee.salary or 0)
+            ]
+            co_maker = self.rng.choice(eligible_co_makers) if eligible_co_makers else co_maker_default
             amount = Decimal(str(self.rng.choice([15000, 20000, 30000, 50000, 60000, 80000])))
             purpose = ["general", "medical", "calamity", "educational", "emergency"][index % 5]
             reviewed_by = None

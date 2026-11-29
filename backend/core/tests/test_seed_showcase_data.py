@@ -133,3 +133,13 @@ def test_month_windows_keep_historical_months_complete():
 
     assert october["first_end"] == date(2026, 10, 15)
     assert october["second_end"] == date(2026, 10, 31)
+
+
+
+def test_station_tag_always_fits_max_length():
+    cmd = _command()
+    for school_name in ["LCNHS", "South 1", "West 1", "North 1", "East 1", "Division Office - Lucena City"]:
+        tag = cmd._station_tag(school_name)
+        # 2026-<tag>-9999 must fit in 30 chars
+        employee_no = f"2026-{tag}-9999"
+        assert len(employee_no) <= 30, f"{employee_no!r} is {len(employee_no)} chars (max 30)"

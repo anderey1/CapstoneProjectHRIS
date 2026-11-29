@@ -28,11 +28,6 @@ class Attendance(models.Model):
     is_dtr_approved = models.BooleanField(default=False, db_index=True)
     dtr_approved_by = models.ForeignKey('User', on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_dtrs')
     dtr_approved_at = models.DateTimeField(null=True, blank=True)
-    
-    # Geo-Validation Data
-    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
-    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
-    is_geo_flagged = models.BooleanField(default=False)
 
     class Meta:
         unique_together = ('employee', 'date')

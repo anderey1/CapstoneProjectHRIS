@@ -4,13 +4,12 @@ import SubsidiaryLedger from './SubsidiaryLedger';
 import LoanActionWorkflow from './LoanActionWorkflow';
 import { PURPOSE_LABELS } from './LoanRegistryTable';
 import AccessibleDialog from '../../../components/common/AccessibleDialog';
+import { API_ORIGIN } from '../../../api/config';
 
 const getFileUrl = (path) => {
   if (!path) return '';
   if (path.startsWith('http')) return path;
-  const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-  const host = baseUrl.split('/api')[0];
-  return `${host}${path}`;
+  return `${API_ORIGIN}${path}`;
 };
 
 const formatCurrency = (val) => {

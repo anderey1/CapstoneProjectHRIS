@@ -12,6 +12,7 @@ import AccessibleDialog from '../../components/common/AccessibleDialog';
 import PageHeader from '../../components/common/PageHeader';
 import StatCards from '../../components/common/StatCards';
 import PageLoader from '../../components/common/PageLoader';
+import { API_ORIGIN } from '../../api/config';
 
 const PURPOSE_LABELS = {
   general: 'General Purpose',
@@ -32,9 +33,7 @@ const PURPOSE_BADGES = {
 const getFileUrl = (path) => {
   if (!path) return '';
   if (path.startsWith('http')) return path;
-  const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-  const host = baseUrl.split('/api')[0];
-  return `${host}${path}`;
+  return `${API_ORIGIN}${path}`;
 };
 
 const formatCurrency = (val) => {

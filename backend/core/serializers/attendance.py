@@ -8,4 +8,4 @@ class AttendanceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Attendance
         fields = '__all__'
-        read_only_fields = ('date', 'status', 'is_geo_flagged')
+        read_only_fields = ('date', 'status')

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
+import { API_BASE_URL } from '../api/config';
 
 export default function PasswordSetup() {
   const [params] = useSearchParams();
@@ -14,7 +15,7 @@ export default function PasswordSetup() {
     if (password !== confirmation) { setError('Passwords must match.'); return; }
     setPending(true);
     try {
-      await axios.post(`${(import.meta.env.VITE_API_URL || 'http://localhost:8000/api/').replace(/\/?$/, '/')}password-setup/`, { token: params.get('token'), password });
+      await axios.post(`${API_BASE_URL}password-setup/`, { token: params.get('token'), password });
       setDone(true);
     } catch (failure) {
       const detail = failure.response?.data?.error;

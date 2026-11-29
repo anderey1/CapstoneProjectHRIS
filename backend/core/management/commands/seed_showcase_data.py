@@ -50,6 +50,7 @@ from core.services.payroll import PayrollCalculator
 DEFAULT_PASSWORD = "password123"
 
 SALARY_GRADES = [
+    (6, Decimal("17553.00"), "Administrative Aide VI"),
     (11, Decimal("28512.00"), "Teacher I"),
     (12, Decimal("30898.00"), "Teacher II"),
     (13, Decimal("33575.00"), "Teacher III"),
@@ -94,10 +95,32 @@ MALE_NAMES = [
 ]
 
 LAST_NAMES = [
-    "Santos", "Cruz", "Reyes", "Lim", "Santos", "Mendoza", "Aquino", "Dizon",
+    "Santos", "Cruz", "Reyes", "Lim", "Mendoza", "Aquino", "Dizon",
     "Valenzuela", "Navarro", "Garcia", "Bautista", "Villanueva", "Bernardo",
     "Mercado", "Magno", "Salazar", "Tolentino", "Fernandez", "Pascual",
     "Castillo", "Moreno", "Alvarez", "Luna", "Ramos", "Perez", "Dalisay",
+]
+
+LUCENA_BARANGAYS = [
+    "Brgy. Gulang-Gulang, Lucena City, Quezon",
+    "Brgy. Ibabang Dupay, Lucena City, Quezon",
+    "Brgy. Cotta, Lucena City, Quezon",
+    "Brgy. Isabang, Lucena City, Quezon",
+    "Brgy. Market View, Lucena City, Quezon",
+    "Brgy. Bocohan, Lucena City, Quezon",
+    "Brgy. Mayao Castillo, Lucena City, Quezon",
+    "Brgy. Ilayang Iyam, Lucena City, Quezon",
+    "Brgy. Domoit, Lucena City, Quezon",
+    "Brgy. Silangang Mayao, Lucena City, Quezon",
+]
+
+BIRTHPLACES = [
+    "Lucena City, Quezon",
+    "Tayabas City, Quezon",
+    "Sariaya, Quezon",
+    "Pagbilao, Quezon",
+    "Candelaria, Quezon",
+    "Gumaca, Quezon",
 ]
 
 MIDDLE_NAMES = [
@@ -131,7 +154,7 @@ NON_TEACHING_POSITIONS = [
     ("Administrative Officer II", 12),
     ("Administrative Assistant II", 11),
     ("Registrar I", 11),
-    "Administrative Aide VI",
+    ("Administrative Aide VI", 6),
 ]
 
 LEAVE_TYPES = [choice[0] for choice in LeaveRequest.TYPE_CHOICES]
@@ -235,12 +258,14 @@ class Command(BaseCommand):
         self.hr_user = None
         self.accountant_user = None
         self.superintendent_user = None
+        self.school_locations = {}
 
         if options["clear_media"]:
             self._clear_demo_media()
 
         self._progress("Resetting database")
         call_command("migrate", verbosity=0, interactive=False)
+        self.school_locations = self._snapshot_school_locations()
         call_command("flush", verbosity=0, interactive=False)
 
         with transaction.atomic():
@@ -317,20 +342,29 @@ class Command(BaseCommand):
 
         result = []
         for first, last in windows:
-            first_end = date(first.year, first.month, 15)
+            month_end = min(last, self.today)
+            first_end = min(date(first.year, first.month, 15), month_end)
             second_start = date(first.year, first.month, 16)
-            result.append(
-                {
-                    "start": first,
-                    "end": min(last, self.today),
-                    "first_label": f"{first.strftime('%B')} 1-15, {first.year}",
-                    "first_start": first,
-                    "first_end": min(first_end, last),
-                    "second_label": f"{first.strftime('%B')} 16-{last.day}, {first.year}",
-                    "second_start": second_start,
-                    "second_end": last,
-                }
-            )
+            second_end = month_end
+
+            window = {
+                "start": first,
+                "end": month_end,
+                "first_label": f"{first.strftime('%B')} 1-{first_end.day}, {first.year}",
+                "first_start": first,
+                "first_end": first_end,
+            }
+            if second_end >= second_start:
+                window.update(
+                    {
+                        "second_label": (
+                            f"{first.strftime('%B')} 16-{second_end.day}, {first.year}"
+                        ),
+                        "second_start": second_start,
+                        "second_end": second_end,
+                    }
+                )
+            result.append(window)
         return result
 
     def _pdf(self, name, lines):
@@ -339,9 +373,9 @@ class Command(BaseCommand):
 
         buffer = io.BytesIO()
         pdf = canvas.Canvas(buffer, pagesize=A4)
-        pdf.setTitle("Dep HRIS sample document")
+        pdf.setTitle("DepEd Lucena City HRIS Record")
         safe_title = re.sub(r"[^A-Za-z0-9 _-]", " ", name).strip()[:70]
-        pdf.drawString(72, 790, "DEMO SAMPLE DOCUMENT")
+        pdf.drawString(72, 790, "DEPED LUCENA CITY DIVISION - HRIS RECORD")
         pdf.drawString(72, 768, safe_title)
         for index, line in enumerate(lines[:28]):
             text = str(line)
@@ -375,6 +409,21 @@ class Command(BaseCommand):
     def _backdate(self, model, pk, field, value):
         model.objects.filter(pk=pk).update(**{field: value})
 
+    def _snapshot_school_locations(self):
+        locations = {}
+        for row in School.objects.values("name", "latitude", "longitude"):
+            if row["latitude"] is None or row["longitude"] is None:
+                continue
+            locations[row["name"]] = (row["latitude"], row["longitude"])
+        return locations
+
+    def _available_paid_days(self, employee, leave_type):
+        if leave_type == "sick":
+            return employee.sick_leave_balance + employee.vacation_leave_balance
+        if leave_type in ("vacation", "forced"):
+            return employee.vacation_leave_balance
+        return None
+
     def _seed_salary_grades(self):
         self._progress("Salary grades")
         for grade, amount, label in SALARY_GRADES:
@@ -387,10 +436,11 @@ class Command(BaseCommand):
     def _seed_schools(self):
         self._progress("Schools")
         for name, latitude, longitude, radius in SCHOOLS:
+            saved = self.school_locations.get(name)
             self.schools[name] = School.objects.create(
                 name=name,
-                latitude=Decimal(latitude),
-                longitude=Decimal(longitude),
+                latitude=saved[0] if saved else Decimal(latitude),
+                longitude=saved[1] if saved else Decimal(longitude),
                 radius_meters=radius,
             )
 
@@ -407,6 +457,19 @@ class Command(BaseCommand):
             is_superuser=extra.pop("is_superuser", False),
         )
         salary_grade = self.salary_grades[grade]
+        min_birth_year = 1968 if grade >= 19 else 1972
+        max_birth_year = 1986 if grade >= 19 else min(1999, self.today.year - 25)
+        dob = extra.pop(
+            "date_of_birth",
+            date(self.rng.randint(min_birth_year, max_birth_year), self.rng.randint(1, 12), self.rng.randint(1, 28)),
+        )
+        earliest_hire_year = max(2005, dob.year + 22)
+        latest_hire_year = max(earliest_hire_year, min(2024, self.today.year - 1))
+        date_hired = extra.pop(
+            "date_hired",
+            date(self.rng.randint(earliest_hire_year, latest_hire_year), self.rng.randint(1, 12), self.rng.randint(1, 28)),
+        )
+        address = extra.pop("residential_address", self.rng.choice(LUCENA_BARANGAYS))
         employee = Employee.objects.create(
             user=user,
             first_name=first,
@@ -416,10 +479,10 @@ class Command(BaseCommand):
             mobile_no=f"09{self.rng.randint(100000000, 999999999)}",
             sex=extra.pop("sex", self.rng.choice(["Female", "Male"])),
             civil_status=extra.pop("civil_status", self.rng.choice(["Single", "Married"])),
-            date_of_birth=extra.pop("date_of_birth", date(1985, 6, 15)),
-            place_of_birth="Lucena City, Quezon",
-            residential_address=extra.pop("residential_address", "Lucena City, Quezon"),
-            permanent_address="Lucena City, Quezon",
+            date_of_birth=dob,
+            place_of_birth=extra.pop("place_of_birth", self.rng.choice(BIRTHPLACES)),
+            residential_address=address,
+            permanent_address=extra.pop("permanent_address", address),
             tin_no=f"{self.rng.randint(100, 999)}-{self.rng.randint(100, 999)}-{self.rng.randint(100, 999)}-000",
             philhealth_no=f"{self.rng.randint(10, 99)}-{self.rng.randint(100000000, 999999999)}-{self.rng.randint(1, 9)}",
             pagibig_id=f"{self.rng.randint(1000, 9999)}-{self.rng.randint(1000, 9999)}-{self.rng.randint(1000, 9999)}",
@@ -429,7 +492,7 @@ class Command(BaseCommand):
             school=self.schools[school_name],
             salary_grade=salary_grade,
             salary=salary_grade.amount,
-            date_hired=date(2016 + self.rng.randint(0, 8), self.rng.randint(1, 12), self.rng.randint(1, 28)),
+            date_hired=date_hired,
             account_number=f"LAND{self.rng.randint(10000000, 99999999)}",
             vacation_leave_balance=Decimal("15.000"),
             sick_leave_balance=Decimal("15.000"),
@@ -527,49 +590,13 @@ class Command(BaseCommand):
             sex = "Female" if self.rng.random() < 0.55 else "Male"
             first = self.rng.choice(FEMALE_NAMES if sex == "Female" else MALE_NAMES)
             last = self.rng.choice(LAST_NAMES)
-            position_spec = NON_TEACHING_POSITIONS[index % len(NON_TEACHING_POSITIONS)]
-            if isinstance(position_spec, tuple):
-                position, grade = position_spec
-            else:
-                position, grade = position_spec, None
+            position, grade = NON_TEACHING_POSITIONS[index % len(NON_TEACHING_POSITIONS)]
             username = f"staff_{self._slug(first)}_{self._slug(last)}_{index + 1}"
-            if grade is None:
-                user = User.objects.create_user(
-                    username=username,
-                    email=f"{username}@deped.gov.ph",
-                    password=DEFAULT_PASSWORD,
-                    role=Role.NON_TEACHING,
-                    first_name=first,
-                    last_name=last,
-                )
-                employee = Employee.objects.create(
-                    user=user,
-                    first_name=first,
-                    last_name=last,
-                    middle_name=self.rng.choice(MIDDLE_NAMES),
-                    email=f"{username}@deped.gov.ph",
-                    mobile_no=f"09{self.rng.randint(100000000, 999999999)}",
-                    sex=sex,
-                    civil_status=self.rng.choice(["Single", "Married"]),
-                    date_of_birth=date(1990, 3, 12),
-                    place_of_birth="Lucena City, Quezon",
-                    residential_address="Lucena City, Quezon",
-                    permanent_address="Lucena City, Quezon",
-                    agency_employee_no=f"2026-SDO-{len(self.employees) + 1:04d}",
-                    position=position,
-                    department="General Services",
-                    school=self.schools[school_name],
-                    salary=Decimal("17553.00"),
-                    date_hired=date(2018, 7, 1),
-                )
-                self.users[username] = user
-                self.employees.append(employee)
-                self.by_role[Role.NON_TEACHING].append(employee)
-            else:
-                self._create_account(
-                    username, first, last, Role.NON_TEACHING, school_name,
-                    position, grade, "School Administration", sex=sex,
-                )
+            department = "General Services" if grade == 6 else "School Administration"
+            self._create_account(
+                username, first, last, Role.NON_TEACHING, school_name,
+                position, grade, department, sex=sex,
+            )
 
         for index, (first, last, status) in enumerate(
             [
@@ -583,20 +610,21 @@ class Command(BaseCommand):
                 ("Ronnie", "Palacio", "rejected"),
             ]
         ):
+            address = self.rng.choice(LUCENA_BARANGAYS)
             Employee.objects.create(
                 first_name=first,
                 last_name=last,
                 middle_name=self.rng.choice(MIDDLE_NAMES),
                 sex="Female" if first in ("Kaye", "Janice", "Sheryl") else "Male",
                 civil_status="Single",
-                date_of_birth=date(1997, 4, 20),
-                place_of_birth="Lucena City, Quezon",
-                residential_address="Lucena City, Quezon",
-                permanent_address="Lucena City, Quezon",
-                email=f"registration.{index + 1}@example.com",
+                date_of_birth=date(1994 + (index % 5), (index % 12) + 1, 10 + index),
+                place_of_birth=self.rng.choice(BIRTHPLACES),
+                residential_address=address,
+                permanent_address=address,
+                email=f"{self._slug(first)}.{self._slug(last)}{index + 1}@gmail.com",
                 mobile_no=f"09{self.rng.randint(100000000, 999999999)}",
                 position="Teacher I" if index < 6 else "Administrative Assistant II",
-                department="Human Resource",
+                department=DEPARTMENTS[index % len(DEPARTMENTS)] if index < 6 else "School Administration",
                 salary_grade=self.salary_grades[11],
                 salary=self.salary_grades[11].amount,
                 registration_status=status,
@@ -624,6 +652,7 @@ class Command(BaseCommand):
         work_rows = []
 
         for employee in self.employees:
+            birth_year = (employee.date_of_birth or date(1985, 6, 15)).year
             if employee.civil_status == "Married":
                 family_rows.append(
                     FamilyMember(
@@ -632,45 +661,58 @@ class Command(BaseCommand):
                         surname=employee.last_name,
                         first_name=self.rng.choice(FEMALE_NAMES if employee.sex == "Male" else MALE_NAMES),
                         middle_name=self.rng.choice(MIDDLE_NAMES),
-                        occupation=self.rng.choice(["Teacher", "Nurse", "Engineer", "Vendor"]),
-                        employer=self.rng.choice(["DepEd Lucena City", "Private Practice", "Self-employed"]),
+                        occupation=self.rng.choice(["Teacher", "Nurse", "Engineer", "Accountant", "Entrepreneur"]),
+                        employer=self.rng.choice(["DepEd Lucena City", "Private Practice", "City Government of Lucena"]),
                     )
                 )
-            for index in range(self.rng.randint(1, 2)):
-                family_rows.append(
-                    FamilyMember(
-                        employee=employee,
-                        relationship="CHILD",
-                        full_name=f"Child {index + 1} {employee.last_name}",
-                        date_of_birth=date(2012 + index * 2, self.rng.randint(1, 12), self.rng.randint(1, 28)),
+            earliest_child_year = birth_year + 24
+            latest_child_year = self.today.year - 2
+            if earliest_child_year <= latest_child_year and (employee.civil_status == "Married" or self.rng.random() < 0.25):
+                for index in range(self.rng.randint(1, 2)):
+                    child_sex = self.rng.choice(["Female", "Male"])
+                    child_first = self.rng.choice(FEMALE_NAMES if child_sex == "Female" else MALE_NAMES)
+                    child_year = min(latest_child_year, earliest_child_year + index * 2 + self.rng.randint(0, 3))
+                    family_rows.append(
+                        FamilyMember(
+                            employee=employee,
+                            relationship="CHILD",
+                            full_name=f"{child_first} {employee.last_name}",
+                            date_of_birth=date(child_year, self.rng.randint(1, 12), self.rng.randint(1, 28)),
+                        )
                     )
-                )
 
-            for level, school_name, degree, year in [
-                ("ELEMENTARY", "Lucena City Elementary School", "Elementary", 2001),
-                ("SECONDARY", "Quezon National High School", "Secondary", 2007),
-                ("COLLEGE", "Southern Luzon State University", self.rng.choice(["Bachelor of Education", "Bachelor of Science in Accountancy", "Bachelor of Arts"]), 2011),
-                ("GRADUATE", "Philippine Normal University", "Master of Arts in Teaching", 2018),
-            ]:
+            edu_specs = [
+                ("ELEMENTARY", "Lucena City Elementary School", "Elementary", birth_year + 6, birth_year + 12),
+                ("SECONDARY", "Quezon National High School", "Secondary", birth_year + 12, birth_year + 16),
+                ("COLLEGE", "Southern Luzon State University", self.rng.choice(["Bachelor of Secondary Education", "Bachelor of Elementary Education", "Bachelor of Science in Accountancy", "Bachelor of Arts"]), birth_year + 16, birth_year + 20),
+            ]
+            grad_end = birth_year + 25
+            if grad_end <= self.today.year and (
+                (employee.salary_grade and employee.salary_grade.grade >= 18) or self.rng.random() < 0.4
+            ):
+                edu_specs.append(("GRADUATE", "Philippine Normal University", "Master of Arts in Education", birth_year + 23, grad_end))
+
+            for level, school_name, degree, start_year, end_year in edu_specs:
                 education_rows.append(
                     Education(
                         employee=employee,
                         level=level,
                         school_name=school_name,
                         degree_course=degree,
-                        period_from=f"200{self.rng.randint(0, 4)}",
-                        period_to=str(year),
-                        year_graduated=str(year),
-                        honors_received="With Honors" if level == "COLLEGE" and self.rng.random() < 0.3 else "",
+                        period_from=str(start_year),
+                        period_to=str(end_year),
+                        year_graduated=str(end_year),
+                        honors_received="Cum Laude" if level == "COLLEGE" and self.rng.random() < 0.25 else "",
                     )
                 )
 
+            exam_year = min(birth_year + 21, self.today.year - 1)
             eligibility_rows.append(
                 Eligibility(
                     employee=employee,
                     service="Career Service Professional",
                     rating=f"{self.rng.randint(80, 95)}.{self.rng.randint(0, 9)}",
-                    date_of_exam=date(2012, self.rng.randint(1, 12), self.rng.randint(1, 28)),
+                    date_of_exam=date(exam_year, self.rng.randint(1, 12), self.rng.randint(1, 28)),
                     place_of_exam="Lucena City",
                     license_number=f"CSC-{self.rng.randint(100000, 999999)}",
                     validity_date=None,
@@ -682,7 +724,7 @@ class Command(BaseCommand):
                         employee=employee,
                         service="Professional Teacher (PRC)",
                         rating="Passed",
-                        date_of_exam=date(2011, 5, 20),
+                        date_of_exam=date(exam_year, 9, 20),
                         place_of_exam="Manila",
                         license_number=f"PRC-{self.rng.randint(1000000, 9999999)}",
                         validity_date=date(2028, 6, 30),
@@ -704,21 +746,23 @@ class Command(BaseCommand):
                     is_gov_service=True,
                 )
             )
-            previous_start = date(start.year - 3, start.month, 1)
-            work_rows.append(
-                WorkExperience(
-                    employee=employee,
-                    date_from=previous_start,
-                    date_to=start - timedelta(days=1),
-                    is_present=False,
-                    position_title="Teacher I" if employee.user and employee.user.role == Role.TEACHING else "Administrative Assistant I",
-                    agency="DepEd Quezon Province",
-                    monthly_salary=Decimal("24000.00"),
-                    salary_grade="11-1",
-                    status_of_appointment="Permanent",
-                    is_gov_service=True,
+            prev_year = max(birth_year + 21, start.year - 3)
+            previous_start = date(prev_year, start.month, 1)
+            if previous_start < start - timedelta(days=30):
+                work_rows.append(
+                    WorkExperience(
+                        employee=employee,
+                        date_from=previous_start,
+                        date_to=start - timedelta(days=1),
+                        is_present=False,
+                        position_title="Teacher I" if employee.user and employee.user.role == Role.TEACHING else "Administrative Assistant I",
+                        agency="DepEd Quezon Province",
+                        monthly_salary=Decimal("24000.00"),
+                        salary_grade="11-1",
+                        status_of_appointment="Permanent",
+                        is_gov_service=True,
+                    )
                 )
-            )
 
         FamilyMember.objects.bulk_create(family_rows, batch_size=300)
         Education.objects.bulk_create(education_rows, batch_size=300)
@@ -751,9 +795,6 @@ class Command(BaseCommand):
                             am_in, am_out, pm_in, pm_out = time(7, minute_in), time(12, minute_out), time(13, 0), time(17, self.rng.randint(0, 8))
 
                         approved = window_index < len(self.windows) - 1 or self.rng.random() < 0.55
-                        latitude = employee.school.latitude if employee.school else Decimal("13.937200")
-                        longitude = employee.school.longitude if employee.school else Decimal("121.617800")
-                        geo_flagged = self.rng.random() < 0.02
                         rows.append(
                             Attendance(
                                 employee=employee,
@@ -765,10 +806,7 @@ class Command(BaseCommand):
                                 status=status,
                                 is_dtr_approved=approved,
                                 dtr_approved_by=self.hr_user if approved else None,
-                                dtr_approved_at=self._aware(current + timedelta(days=2)) if approved else None,
-                                latitude=latitude + Decimal(str(round(self.rng.uniform(-0.002, 0.002), 6))),
-                                longitude=longitude + Decimal(str(round(self.rng.uniform(-0.002, 0.002), 6))),
-                                is_geo_flagged=geo_flagged,
+                                dtr_approved_at=self._aware(min(current + timedelta(days=2), self.today)) if approved else None,
                             )
                         )
                 current += timedelta(days=1)
@@ -808,7 +846,6 @@ class Command(BaseCommand):
             status_plan.extend([status] * repeats)
         status_plan = status_plan[:96]
 
-        paid_days_by_employee = defaultdict(Decimal)
         leave_rows = []
         action_rows = []
 
@@ -823,17 +860,20 @@ class Command(BaseCommand):
             employee = pool[index % len(pool)]
             window = self.windows[index % len(self.windows)]
             start = self._random_date(window["start"], max(window["start"], window["end"] - timedelta(days=10)))
-            end = min(start + timedelta(days=self.rng.randint(0, 7)), window["end"])
-            days = Decimal(str(self._weekday_count(start, end)))
+            while start.weekday() >= 5:
+                start -= timedelta(days=1)
+            end = min(start + timedelta(days=self.rng.randint(1, 7)), window["end"])
+            days = Decimal(str(max(1, self._weekday_count(start, end))))
 
             leave_type = LEAVE_TYPES[index % len(LEAVE_TYPES)]
             commutation = "requested" if leave_type in ("vacation", "special_privilege") and self.rng.random() < 0.3 else "not_requested"
             approved_days = days if status == "approved" else Decimal("0.0")
 
             if approved_days > 0:
-                available = employee.vacation_leave_balance + employee.sick_leave_balance - paid_days_by_employee[employee.pk]
-                if available < approved_days:
-                    approved_days = Decimal("0.0")
+                employee.refresh_from_db()
+                available = self._available_paid_days(employee, leave_type)
+                if available is not None:
+                    approved_days = min(approved_days, max(available, Decimal("0")))
 
             fields = {
                 "employee": employee,
@@ -851,7 +891,11 @@ class Command(BaseCommand):
                 abroad = self.rng.random() < 0.25
                 fields.update(
                     is_within_philippines=not abroad,
-                    location_details="Tokyo, Japan" if abroad else self.rng.choice(["Tagaytay City", "Lucena City", "National Capital Region"]),
+                    location_details=(
+                        self.rng.choice(["Singapore", "Tokyo, Japan", "Hong Kong", "Seoul, South Korea"])
+                        if abroad
+                        else self.rng.choice(["Tagaytay City", "Lucena City", "Metro Manila", "Baguio City", "Cebu City"])
+                    ),
                 )
             if leave_type in ("sick", "women_special", "others"):
                 fields.update(
@@ -872,7 +916,12 @@ class Command(BaseCommand):
                 stages = STANDARD_STAGES
 
             current_stage = status if status in stages else None
-            stage_index = stages.index(current_stage) + 1 if current_stage else len(stages)
+            if current_stage:
+                stage_index = stages.index(current_stage) + 1
+            elif status in ("rejected", "returned"):
+                stage_index = self.rng.randint(1, len(stages))
+            else:
+                stage_index = len(stages)
 
             principal_signed = (is_teaching and stage_index >= 3) or (not is_teaching and stage_index >= 2)
             if principal_signed:
@@ -885,7 +934,7 @@ class Command(BaseCommand):
                 fields.update(
                     principal_signature=self._png(f"leave_signature_{index + 1}"),
                     principal_signed_by=signer_user,
-                    principal_signed_at=self._aware(end),
+                    principal_signed_at=self._aware(min(end, self.today)),
                 )
             if is_teaching and stage_index >= 4:
                 fields["records_reference"] = f"REC-2026-{index + 1:04d}"
@@ -976,7 +1025,7 @@ class Command(BaseCommand):
                     note=note,
                 )
                 LeaveAction.objects.filter(pk=action.pk).update(
-                    created_at=self._aware(start + timedelta(days=step_index))
+                    created_at=self._aware(min(start + timedelta(days=step_index), self.today))
                 )
                 action_rows.append(action)
                 previous = target
@@ -984,7 +1033,6 @@ class Command(BaseCommand):
             if approved_days > 0:
                 employee.refresh_from_db()
                 employee.deduct_leave(leave_type, approved_days)
-                paid_days_by_employee[employee.pk] += employee.deduct_leave(leave_type, Decimal("0"))
 
     def _seed_loans(self):
         self._progress("Provident fund loans and documents")
@@ -1002,6 +1050,8 @@ class Command(BaseCommand):
 
         for index, status in enumerate(status_plan):
             employee = applicants[index % len(applicants)]
+            co_maker_pool = [cand for cand in applicants if cand.pk != employee.pk]
+            co_maker = co_maker_pool[(index + 3) % len(co_maker_pool)] if co_maker_pool else co_maker
             amount = Decimal(str(self.rng.choice([15000, 20000, 30000, 50000, 60000, 80000])))
             purpose = ["general", "medical", "calamity", "educational", "emergency"][index % 5]
             reviewed_by = None
@@ -1009,7 +1059,7 @@ class Command(BaseCommand):
             date_granted = None
             if status in ("verified", "approved", "released", "rejected", "paid"):
                 reviewed_by = self.accountant_user if status in ("verified", "rejected") else self.superintendent_user
-                reviewed_at = self._aware(self.today - timedelta(days=40 - index))
+                reviewed_at = self._aware(self.today - timedelta(days=max(1, 50 - index)))
             if status in ("released", "paid"):
                 date_granted = self.windows[0]["start"] + timedelta(days=5)
 
@@ -1034,7 +1084,7 @@ class Command(BaseCommand):
                 station_code=self._slug(employee.school.name if employee.school else "division").upper()[:12],
             )
             ProvidentLoan.objects.filter(pk=loan.pk).update(
-                date_applied=self.today - timedelta(days=60 - index)
+                date_applied=self.today - timedelta(days=max(2, 60 - index))
             )
 
             for doc_type in ("laf", "letter_request", "auth_deduct", "payslip"):
@@ -1063,6 +1113,8 @@ class Command(BaseCommand):
         accountant = self.accountant_user
         for window_index, window in enumerate(self.windows):
             for half in ("first", "second"):
+                if f"{half}_start" not in window:
+                    continue
                 label = window[f"{half}_label"]
                 start = window[f"{half}_start"]
                 end = window[f"{half}_end"]
@@ -1108,7 +1160,7 @@ class Command(BaseCommand):
                 sex = "Female" if self.rng.random() < 0.6 else "Male"
                 first = self.rng.choice(FEMALE_NAMES if sex == "Female" else MALE_NAMES)
                 last = self.rng.choice(LAST_NAMES)
-                email = f"applicant.{len(applicants) + 1}@example.com"
+                email = f"{self._slug(first)}.{self._slug(last)}.{len(applicants) + 1}@gmail.com"
                 if status in ("applied", "initial_evaluation", "disqualified"):
                     scores = (self.rng.uniform(6, 10), self.rng.uniform(4, 8), self.rng.uniform(3, 8), 0, 0, 0)
                 else:
@@ -1193,7 +1245,7 @@ class Command(BaseCommand):
                 file=self._pdf(f"pds_upload_{employee.pk}", [employee.first_name, employee.last_name, "Personal Data Sheet"]),
                 confidence_avg=round(self.rng.uniform(0.72, 0.99), 3),
                 status=status,
-                raw_response={"source": "showcase-seeder", "status": status},
+                raw_response={"source": "pds-ocr-parser", "status": status},
                 extracted_data={
                     "personal_information": {
                         "surname": employee.last_name,
@@ -1211,14 +1263,15 @@ class Command(BaseCommand):
         for employee in self.employees:
             for doc_type in ("PDS", "Appointment", "Service Record"):
                 if self.rng.random() < 0.45:
+                    is_verified = doc_type != "Service Record"
                     EmployeeDocument.objects.create(
                         employee=employee,
                         document_type=doc_type,
                         file=self._pdf(f"employee_{employee.pk}_{doc_type}", [employee.first_name, employee.last_name, doc_type]),
                         file_name=f"{self._slug(doc_type)}_{employee.pk}.pdf",
-                        verified=doc_type != "Service Record",
-                        verified_by=self.hr_user,
-                        verified_at=self._aware(self.today - timedelta(days=20)),
+                        verified=is_verified,
+                        verified_by=self.hr_user if is_verified else None,
+                        verified_at=self._aware(self.today - timedelta(days=20)) if is_verified else None,
                     )
 
     def _seed_notifications_and_audit(self):
@@ -1281,7 +1334,7 @@ class Command(BaseCommand):
                     "Created School record",
                 ]
             )
-            entry = AuditLog.objects.create(user=actor, action=f"{action} during showcase preparation #{index + 1}")
+            entry = AuditLog.objects.create(user=actor, action=f"{action} (Ref #{index + 1:03d})")
             actions.append((entry.pk, self._aware(self.today - timedelta(days=self.rng.randint(0, 180)))))
         for pk, timestamp in actions:
             AuditLog.objects.filter(pk=pk).update(timestamp=timestamp)

@@ -69,6 +69,8 @@ function App() {
 
           <Route element={<ProtectedRoute roles={DIRECTORY_ROLES} />}>
             <Route path="employees" element={<Employees />} />
+            <Route path="attendance-management" element={<AttendanceManagement />} />
+            <Route path="staff-dtr" element={<StaffDTRManagement />} />
           </Route>
 
           <Route element={<ProtectedRoute superuserOnly />}>
@@ -84,8 +86,6 @@ function App() {
           {/* HR, Superintendent & Superuser Operations Tier */}
           <Route element={<ProtectedRoute roles={OPERATIONS_ROLES} />}>
             <Route path="leave-management" element={<LeaveManagement />} />
-            <Route path="attendance-management" element={<AttendanceManagement />} />
-            <Route path="staff-dtr" element={<StaffDTRManagement />} />
             <Route path="performance-management" element={<IPCRFManagement />} />
             <Route path="recruitment" element={<Recruitment />} />
           </Route>

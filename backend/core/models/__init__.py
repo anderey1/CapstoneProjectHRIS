@@ -1,5 +1,5 @@
 from .employee import Role, User, School, Employee, SalaryGrade, EmployeeDocument
-from .attendance import Attendance, BiometricEmployeeMapping, AttendanceImportBatch
+from .attendance import Attendance, BiometricEmployeeMapping, AttendanceImportBatch, DTRReport
 from .leave import LeaveRequest, LeaveAction
 from .loan import ProvidentLoan, LoanPayment, LoanDocument
 from .payroll import Payroll
@@ -19,6 +19,7 @@ __all__ = [
     'SalaryGrade',
     'Attendance',
     'AttendanceImportBatch',
+    'DTRReport',
     'BiometricEmployeeMapping',
     'LeaveRequest',
     'LeaveAction',

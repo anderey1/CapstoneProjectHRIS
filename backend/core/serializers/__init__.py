@@ -1,5 +1,5 @@
 from .employee import UserSerializer, EmployeeSerializer, SchoolSerializer, SalaryGradeSerializer, EmployeeDocumentSerializer
-from .attendance import AttendanceSerializer
+from .attendance import AttendanceSerializer, DTRReportSerializer
 from .leave import LeaveRequestSerializer, LeaveApprovalSerializer
 from .loan import LoanSerializer, LoanPaymentSerializer, LoanDocumentSerializer
 from .payroll import PayrollSerializer
@@ -14,6 +14,7 @@ __all__ = [
     'SchoolSerializer',
     'SalaryGradeSerializer',
     'AttendanceSerializer',
+    'DTRReportSerializer',
     'LeaveRequestSerializer',
     'LeaveApprovalSerializer',
     'LoanSerializer',

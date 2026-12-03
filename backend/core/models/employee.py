@@ -131,7 +131,7 @@ class Employee(models.Model):
     philhealth_no = models.CharField(max_length=30, null=True, blank=True)
     philsys_id = models.CharField(max_length=30, null=True, blank=True)
     tin_no = models.CharField(max_length=30, null=True, blank=True)
-    agency_employee_no = models.CharField(max_length=30, null=True, blank=True) # Employee ID
+    agency_employee_no = models.CharField(max_length=50, null=True, blank=True) # Employee ID
     
     # Contact Info
     mobile_no = models.CharField(max_length=20, null=True, blank=True)

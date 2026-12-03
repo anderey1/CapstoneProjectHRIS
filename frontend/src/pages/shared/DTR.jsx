@@ -4,48 +4,36 @@ import { Download, FileText, AlertCircle } from 'lucide-react';
 import api from '../../api/axios';
 import { fetchAllPages } from '../../api/pagination';
 import { QUERY_KEYS } from '../../api/queryKeys';
-// Helper to format HH:MM:SS string to 12-hour AM/PM format
-const formatTime = (timeStr, fallback = '---') => {
-  if (!timeStr) return fallback;
-  const parts = timeStr.split(':');
-  if (parts.length < 2) return timeStr;
-  let hours = parseInt(parts[0], 10);
-  const minutes = parts[1];
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12;
-  hours = hours ? hours : 12;
-  return `${hours}:${minutes.padStart(2, '0')} ${ampm}`;
-};
+import {
+  attendanceBadgeClass,
+  formatHours,
+  formatLocalDate,
+  formatTime12,
+} from '../../features/attendance/utils/attendanceFormatters';
 
-/**
- * Official DTR (Daily Time Record) Page
- * 
- * Redesigned for viewing detailed slots and exporting Form 48 compliant PDFs.
- */
 const DTR = () => {
-  const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7)); // YYYY-MM
+  const [selectedMonth, setSelectedMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [downloading, setDownloading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   const { data: records = [], isLoading, isError, isFetching, refetch } = useQuery({
-    queryKey: [QUERY_KEYS.ATTENDANCE, selectedMonth],
+    queryKey: [QUERY_KEYS.ATTENDANCE, 'mine', selectedMonth],
     queryFn: ({ signal }) => {
       const [year, month] = selectedMonth.split('-');
       return fetchAllPages('attendance/', { month, year, scope: 'mine' }, signal);
     },
   });
 
-  const handleDownload = async (cutoff) => {
+  const sortedRecords = [...records].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+
+  const handleDownloadPdf = async cutoff => {
     try {
       setDownloading(true);
       setErrorMessage('');
 
       const response = await api.get('attendance/dtr_pdf/', {
-        params: {
-          month: selectedMonth,
-          cutoff,
-        },
-        responseType: 'blob'
+        params: { month: selectedMonth, cutoff },
+        responseType: 'blob',
       });
 
       const blob = response.data;
@@ -62,7 +50,6 @@ const DTR = () => {
       link.remove();
       window.URL.revokeObjectURL(url);
     } catch (error) {
-      console.error('Download failed', error);
       setErrorMessage(
         error?.response?.data?.detail ||
         error?.message ||
@@ -73,161 +60,187 @@ const DTR = () => {
     }
   };
 
-  if (isLoading) return (
-    <div role="status" className="p-8 flex justify-center gap-3 h-[60vh] items-center text-sm text-slate-600">
-      <span aria-hidden="true" className="loading loading-spinner loading-lg text-primary"></span>
-      Loading attendance records…
-    </div>
-  );
+  const handleDownloadExcel = async () => {
+    try {
+      setDownloading(true);
+      setErrorMessage('');
+      const response = await api.get('attendance/export_excel/', {
+        params: { month: selectedMonth },
+        responseType: 'blob',
+      });
+      const url = window.URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `DTR_${selectedMonth}.xlsx`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      setErrorMessage(error?.response?.data?.detail || 'Unable to export the Excel report right now.');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div role="status" className="flex h-[60vh] items-center justify-center gap-3 p-8 text-sm text-slate-600">
+        <span aria-hidden="true" className="loading loading-spinner loading-lg text-primary"></span>
+        Loading attendance records...
+      </div>
+    );
+  }
 
   return (
-    <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto">
-      
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-blue-50 border border-blue-200 rounded-lg flex items-center justify-center text-primary">
-              <FileText className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 ">
-                Daily Time Record (CSC Form No. 48)
-              </h1>
-              <p className="text-xs text-slate-500">
-                Official Monthly Attendance Record • Department of Education
-              </p>
-            </div>
+    <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
+      <header className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 md:flex-row md:items-center">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-primary">
+            <FileText className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              Daily Time Record (CSC Form No. 48)
+            </h1>
+            <p className="text-xs text-slate-600">
+              Official monthly attendance logs and hours summary • Department of Education
+            </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-end justify-start md:justify-end gap-3 w-full md:w-auto">
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+        <div className="flex w-full flex-wrap items-end justify-start gap-3 md:w-auto md:justify-end">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">
             Attendance month
             <input
               type="month"
               required
               value={selectedMonth}
-              onChange={(e) => { if (e.target.value) setSelectedMonth(e.target.value); }}
-              className="min-h-11 px-3 py-1.5 bg-white border border-slate-500 rounded text-sm font-normal text-slate-800"
+              onChange={e => { if (e.target.value) setSelectedMonth(e.target.value); }}
+              className="min-h-11 rounded border border-slate-400 bg-white px-3 py-1.5 text-sm font-normal text-slate-800"
             />
           </label>
 
+          <button
+            type="button"
+            disabled={downloading || isError}
+            onClick={handleDownloadExcel}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Export Excel (.xlsx)
+          </button>
+
           <div className="dropdown dropdown-end">
-            <button 
-              tabIndex={0} 
+            <button
+              type="button"
+              tabIndex={0}
               disabled={downloading || isError}
-              className="btn btn-primary btn-sm flex items-center gap-1.5"
+              className="btn btn-primary btn-sm flex min-h-11 items-center gap-1.5"
             >
-              <Download className="w-4 h-4" />
-              {downloading ? 'Generating PDF...' : 'Export Form 48 PDF'}
+              <Download className="h-4 w-4" aria-hidden="true" />
+              {downloading ? 'Generating...' : 'Export Form 48 PDF'}
             </button>
-            <ul tabIndex={0} className="dropdown-content z-20 menu p-2 shadow-lg bg-white border border-slate-300 rounded-lg w-56 mt-1 text-xs">
-              <li className="menu-title font-bold text-xs uppercase text-slate-400">Select Form Cutoff Period</li>
-              <li><button type="button" onClick={() => handleDownload('1')} className="py-2 text-slate-700 hover:bg-slate-50">1st Cutoff (1st - 15th Day)</button></li>
-              <li><button type="button" onClick={() => handleDownload('2')} className="py-2 text-slate-700 hover:bg-slate-50">2nd Cutoff (16th - End of Month)</button></li>
-              <li><button type="button" onClick={() => handleDownload('split')} className="py-2 text-slate-700 hover:bg-slate-50">Split Cards (Full Month)</button></li>
-              <li><button type="button" onClick={() => handleDownload('')} className="py-2 font-semibold text-primary hover:bg-blue-50">Full Month Single Document</button></li>
+            <ul tabIndex={0} className="dropdown-content menu z-20 mt-1 w-56 rounded-lg border border-slate-300 bg-white p-2 text-xs shadow-lg">
+              <li className="menu-title text-xs font-semibold text-slate-500">Select Form 48 cutoff</li>
+              <li><button type="button" onClick={() => handleDownloadPdf('1')} className="py-2 text-slate-700 hover:bg-slate-50">1st cutoff (1st to 15th day)</button></li>
+              <li><button type="button" onClick={() => handleDownloadPdf('2')} className="py-2 text-slate-700 hover:bg-slate-50">2nd cutoff (16th to end of month)</button></li>
+              <li><button type="button" onClick={() => handleDownloadPdf('split')} className="py-2 text-slate-700 hover:bg-slate-50">Split cards (full month)</button></li>
+              <li><button type="button" onClick={() => handleDownloadPdf('')} className="py-2 font-semibold text-primary hover:bg-blue-50">Full month single document</button></li>
             </ul>
           </div>
         </div>
-      </div>
+      </header>
 
       {errorMessage && (
-        <div role="alert" className="bg-red-50 border border-red-300 p-3.5 rounded flex items-start gap-2.5 text-xs text-red-800">
-          <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+        <div role="alert" className="flex items-start gap-2.5 rounded border border-red-300 bg-red-50 p-3.5 text-xs text-red-800">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
           <span>{errorMessage}</span>
         </div>
       )}
 
-      {/* DTR Data Table */}
       {isError ? (
         <section role="alert" className="rounded-lg border border-red-200 bg-white p-6">
           <h2 className="text-base font-semibold text-slate-900">Attendance records could not load</h2>
           <p className="mt-2 text-sm text-slate-600">Your records have not changed. Try loading this period again.</p>
-          <button type="button" disabled={isFetching} onClick={() => refetch()} className="mt-4 min-h-11 rounded bg-primary px-4 text-sm font-medium text-white disabled:opacity-60">
-            {isFetching ? 'Retrying…' : 'Retry'}
+          <button
+            type="button"
+            disabled={isFetching}
+            onClick={() => refetch()}
+            className="mt-4 min-h-11 cursor-pointer rounded bg-primary px-4 text-sm font-medium text-white disabled:opacity-60"
+          >
+            {isFetching ? 'Retrying...' : 'Retry'}
           </button>
         </section>
-      ) : <div className="bg-white rounded-lg shadow-sm border border-slate-300 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-semibold text-xs tracking-wider">
-                <th className="px-6 py-3 text-center">Date</th>
-                <th className="px-6 py-3 text-center" colSpan={2}>Morning (A.M.)</th>
-                <th className="px-6 py-3 text-center" colSpan={2}>Afternoon (P.M.)</th>
-                <th className="px-6 py-3 text-center" colSpan={2}>Overtime (O.T.)</th>
-                <th className="px-6 py-3 text-right">DTR Status</th>
-              </tr>
-              <tr className="bg-slate-100/70 border-b border-slate-200 uppercase text-xs font-semibold text-slate-500">
-                <th></th>
-                <th className="text-center py-1.5 font-mono">Arrival</th>
-                <th className="text-center py-1.5 font-mono border-r border-slate-200">Departure</th>
-                <th className="text-center py-1.5 font-mono">Arrival</th>
-                <th className="text-center py-1.5 font-mono border-r border-slate-200">Departure</th>
-                <th className="text-center py-1.5 font-mono">Arrival</th>
-                <th className="text-center py-1.5 font-mono">Departure</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {records.length > 0 ? (
-                records.map((rec) => (
-                  <tr key={rec.id} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="px-6 py-3.5 font-medium text-xs text-slate-900">
-                      {new Date(rec.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' })}
-                    </td>
-                    <td className="text-center py-3.5">
-                      <span className="font-mono text-xs font-semibold tabular-nums text-emerald-700">
-                        {formatTime(rec.am_in)}
-                      </span>
-                    </td>
-                    <td className="text-center py-3.5 border-r border-slate-100">
-                      <span className="font-mono text-xs font-semibold tabular-nums text-slate-700">
-                        {formatTime(rec.am_out)}
-                      </span>
-                    </td>
-                    <td className="text-center py-3.5">
-                      <span className="font-mono text-xs font-semibold tabular-nums text-emerald-700">
-                        {formatTime(rec.pm_in)}
-                      </span>
-                    </td>
-                    <td className="text-center py-3.5 border-r border-slate-100">
-                      <span className="font-mono text-xs font-semibold tabular-nums text-slate-700">
-                        {formatTime(rec.pm_out)}
-                      </span>
-                    </td>
-                    <td className="text-center py-3.5">
-                      <span className="font-mono text-xs font-semibold tabular-nums text-blue-700">
-                        {formatTime(rec.ot_in)}
-                      </span>
-                    </td>
-                    <td className="text-center py-3.5">
-                      <span className="font-mono text-xs font-semibold tabular-nums text-blue-700">
-                        {formatTime(rec.ot_out)}
-                      </span>
-                    </td>
-                    <td className="px-6 py-3.5 text-right">
-                      <div className="flex flex-col items-end gap-1">
-                          <span className={`px-2 py-0.5 rounded text-xs font-medium ${
-                            rec.is_dtr_approved ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'
-                          }`}>
-                            {rec.is_dtr_approved ? 'Approved' : 'Pending Review'}
-                          </span>
-
-                      </div>
+      ) : (
+        <div className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                  <th scope="col" className="px-4 py-3 font-semibold">Date</th>
+                  <th scope="col" className="px-3 py-3 text-center font-semibold">A.M. In</th>
+                  <th scope="col" className="px-3 py-3 text-center font-semibold">A.M. Out</th>
+                  <th scope="col" className="px-3 py-3 text-center font-semibold">P.M. In</th>
+                  <th scope="col" className="px-3 py-3 text-center font-semibold">P.M. Out</th>
+                  <th scope="col" className="px-3 py-3 text-right font-semibold">Late</th>
+                  <th scope="col" className="px-3 py-3 text-right font-semibold">Total A.M.</th>
+                  <th scope="col" className="px-3 py-3 text-right font-semibold">Total P.M.</th>
+                  <th scope="col" className="px-3 py-3 text-center font-semibold">OT/UT</th>
+                  <th scope="col" className="px-3 py-3 text-right font-semibold">Hours OT/UT</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">Attendance</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">Remarks</th>
+                  <th scope="col" className="px-4 py-3 text-right font-semibold">DTR status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {sortedRecords.length > 0 ? (
+                  sortedRecords.map(rec => (
+                    <tr key={rec.id} className="hover:bg-slate-50">
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">
+                        <div>{formatLocalDate(rec.date)}</div>
+                        <div className="font-mono text-[11px] text-slate-500">{rec.date}</div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-center font-mono text-emerald-800">{formatTime12(rec.am_in)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-center font-mono text-slate-800">{formatTime12(rec.am_out)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-center font-mono text-emerald-800">{formatTime12(rec.pm_in)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-center font-mono text-slate-800">{formatTime12(rec.pm_out)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-800">{formatHours(rec.late)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-800">{formatHours(rec.total_am)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-800">{formatHours(rec.total_pm)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-center text-slate-800">{rec.ot_ut || '--'}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-800">{formatHours(rec.hours_ot_ut)}</td>
+                      <td className="whitespace-nowrap px-3 py-3">
+                        <span className={`inline-flex rounded border px-2 py-0.5 text-[11px] font-semibold ${attendanceBadgeClass(rec.status)}`}>
+                          {rec.attendance || rec.status}
+                        </span>
+                      </td>
+                      <td className="max-w-44 truncate px-3 py-3 text-slate-700" title={rec.remarks}>
+                        {rec.remarks || '--'}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        <span className={`inline-flex rounded border px-2 py-0.5 text-xs font-medium ${
+                          rec.is_dtr_approved
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                            : 'border-amber-300 bg-amber-50 text-amber-900'
+                        }`}>
+                          {rec.is_dtr_approved ? 'Approved' : 'Pending review'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={13} className="px-4 py-16 text-center text-sm text-slate-600">
+                      No attendance records for this month. Select another month or contact HR about missing entries.
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="8" className="text-center px-4 py-16 text-slate-600 text-sm">No attendance records for this month. Select another month or contact HR about missing entries.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>}
+      )}
     </div>
   );
 };

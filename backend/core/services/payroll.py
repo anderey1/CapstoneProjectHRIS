@@ -1,6 +1,7 @@
 from datetime import timedelta
 from decimal import Decimal
 from ..models import Attendance, LeaveRequest, ProvidentLoan
+from ..utils.attendance import FULL_DAY_STATUSES, HALF_DAY_STATUSES, day_credit
 
 
 class PayrollCalculator:
@@ -26,11 +27,16 @@ class PayrollCalculator:
         # 1. Days Worked from Attendance & Approved Paid Leave
         days_worked = Decimal('11.0')  # Default when cutoff dates are not provided
         if start_date and end_date:
-            present_dates = set(Attendance.objects.filter(
+            # Present/Late/Official Business/weekday Holiday = 1 day; Half Day = 0.5 day.
+            attendance_credit = {}
+            for day, status in Attendance.objects.filter(
                 employee=employee,
                 date__range=(start_date, end_date),
-                status__in=['present', 'late']
-            ).values_list('date', flat=True))
+                status__in=FULL_DAY_STATUSES + HALF_DAY_STATUSES,
+            ).values_list('date', 'status'):
+                credit = day_credit(status, day)
+                if credit:
+                    attendance_credit[day] = credit
 
             # Credit approved paid leave days falling on weekdays within the cutoff
             approved_leaves = LeaveRequest.objects.filter(
@@ -56,8 +62,10 @@ class PayrollCalculator:
                         credited += 1
                     curr += timedelta(days=1)
 
-            total_credited_dates = present_dates.union(leave_dates)
-            days_worked = Decimal(str(len(total_credited_dates)))
+            # Paid leave fills the whole day, so a half-day record on a leave date counts once.
+            for day in leave_dates:
+                attendance_credit[day] = Decimal('1')
+            days_worked = sum(attendance_credit.values(), Decimal('0')).quantize(Decimal('0.1'))
 
         # 2. Zero-day cutoff: no earnings, no PERA, no deductions
         if days_worked <= Decimal('0.0'):

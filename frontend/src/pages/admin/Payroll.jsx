@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { 
   Wallet, ShieldCheck, Loader2
 } from 'lucide-react';
@@ -24,6 +25,7 @@ import { formatCurrency } from '../../features/payroll/utils/payrollDisplay';
  */
 const Payroll = () => {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const [selectedEmployee, setSelectedEmployee] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -67,7 +69,7 @@ const Payroll = () => {
     isBulkReleasing,
     exportPayrollSheet,
     exportDisbursementVoucher,
-  } = usePayroll();
+  } = usePayroll(searchParams.get('cutoff') || undefined);
 
   const handleGenerate = async () => {
     if (!selectedEmployee || !processingAvailable || isRefreshing) return;

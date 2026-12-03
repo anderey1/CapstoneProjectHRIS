@@ -1,20 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
-  ArrowUpRight,
-  Banknote,
   Bell,
-  Briefcase,
-  Calendar,
-  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  FileCheck,
   Inbox,
-  Landmark,
   RotateCw,
-  UserCheck,
   X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -32,58 +24,18 @@ const notificationPath = item =>
     payroll: '/my-payslips',
   }[item.source_type]);
 
-const getSourceMeta = (item, tab) => {
+const MODULE_LABELS = {
+  leave: 'Leave',
+  loan: 'Loan',
+  registration: 'Registration',
+  document: 'Document',
+  recruitment: 'Recruitment',
+};
+
+const getModuleLabel = (item, tab) => {
   const type = item.source_type || item.module || '';
-  if (type === 'leave') {
-    return {
-      icon: Calendar,
-      bg: 'bg-indigo-50 text-indigo-700 border-indigo-100',
-      label: 'Leave',
-    };
-  }
-  if (type === 'loan') {
-    return {
-      icon: Landmark,
-      bg: 'bg-emerald-50 text-emerald-700 border-emerald-100',
-      label: 'Loan',
-    };
-  }
-  if (type.startsWith('payroll')) {
-    return {
-      icon: Banknote,
-      bg: 'bg-amber-50 text-amber-700 border-amber-100',
-      label: 'Payroll',
-    };
-  }
-  if (type === 'registration') {
-    return {
-      icon: UserCheck,
-      bg: 'bg-blue-50 text-blue-700 border-blue-100',
-      label: 'Registration',
-    };
-  }
-  if (type === 'document') {
-    return {
-      icon: FileCheck,
-      bg: 'bg-teal-50 text-teal-700 border-teal-100',
-      label: 'Document',
-    };
-  }
-  if (type === 'recruitment') {
-    return {
-      icon: Briefcase,
-      bg: 'bg-purple-50 text-purple-700 border-purple-100',
-      label: 'Recruitment',
-    };
-  }
-  return {
-    icon: tab === 'tasks' ? CheckCircle2 : Bell,
-    bg:
-      tab === 'tasks'
-        ? 'bg-amber-50 text-amber-700 border-amber-100'
-        : 'bg-slate-100 text-slate-700 border-slate-200',
-    label: tab === 'tasks' ? 'Task' : 'Update',
-  };
+  if (type.startsWith('payroll')) return 'Payroll';
+  return MODULE_LABELS[type] || (tab === 'tasks' ? 'Task' : 'Update');
 };
 
 const formatTime = isoString => {
@@ -164,6 +116,7 @@ export default function NotificationBell() {
 
   const unread = summary.data?.unread_updates || 0;
   const actions = summary.data?.action_required || 0;
+  const totalCount = actions + unread;
 
   return (
     <div
@@ -184,23 +137,17 @@ export default function NotificationBell() {
         }`}
         aria-expanded={open}
         aria-controls="notification-panel"
-        aria-label={`Notifications: ${unread} unread updates, ${actions} actions required`}
+        aria-label={`Notifications: ${actions} actions required, ${unread} unread updates`}
         onClick={() => {
           setOpen(!open);
           if (!open) summary.refetch();
         }}
       >
         <Bell className="h-5 w-5" aria-hidden="true" />
-        {unread > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 text-[10px] font-bold leading-none tabular-nums text-white ring-2 ring-white shadow-xs">
-            {unread > 99 ? '99+' : unread}
+        {totalCount > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none tabular-nums text-white ring-2 ring-white">
+            {totalCount > 99 ? '99+' : totalCount}
           </span>
-        )}
-        {actions > 0 && (
-          <span
-            className="absolute bottom-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white"
-            aria-hidden="true"
-          />
         )}
       </button>
 
@@ -208,41 +155,31 @@ export default function NotificationBell() {
         <section
           id="notification-panel"
           role="region"
-          aria-label="Notifications"
-          className="fixed right-2 top-16 z-50 flex w-[calc(100vw-1rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xl shadow-slate-900/15 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[26rem] sm:max-w-[calc(100vw-2rem)]"
+          aria-labelledby="notification-heading"
+          className="fixed right-2 top-16 z-50 flex w-[calc(100vw-1rem)] max-w-sm flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[25rem] sm:max-w-[calc(100vw-2rem)]"
         >
           {/* Header */}
-          <header className="flex items-start justify-between border-b border-slate-200/80 px-4 py-3.5 bg-gradient-to-b from-slate-50/70 to-white">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 id="notification-heading" className="text-sm font-semibold text-slate-900 tracking-tight">
-                  Notifications
-                </h2>
-                {(actions > 0 || unread > 0) && (
-                  <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                    {actions + unread} new
-                  </span>
-                )}
-              </div>
-              <p className="mt-0.5 text-xs text-slate-500">Tasks and updates for your account.</p>
-            </div>
-            <div className="flex items-center gap-1">
+          <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2">
+            <h2 id="notification-heading" className="text-sm font-semibold text-slate-900">
+              Notifications
+            </h2>
+            <div className="flex items-center">
               <button
                 type="button"
-                className="btn btn-ghost btn-xs btn-square text-slate-400 hover:text-slate-700 rounded-md transition-colors"
+                className="btn btn-ghost btn-square min-h-11 min-w-11 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
                 title="Refresh notifications"
+                aria-label="Refresh notifications"
                 onClick={() => {
                   summary.refetch();
                   list.refetch();
                 }}
                 disabled={list.isFetching}
               >
-                <RotateCw className={`h-3.5 w-3.5 ${list.isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
-                <span className="sr-only">Refresh</span>
+                <RotateCw className={`h-4 w-4 ${list.isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
               </button>
               <button
                 type="button"
-                className="btn btn-ghost btn-xs btn-square text-slate-400 hover:text-slate-700 rounded-md transition-colors"
+                className="btn btn-ghost btn-square min-h-11 min-w-11 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
                 aria-label="Close notifications"
                 onClick={() => {
                   setOpen(false);
@@ -255,73 +192,66 @@ export default function NotificationBell() {
           </header>
 
           {/* Categories Tabs */}
-          <div className="border-b border-slate-200/80 px-3 py-2 bg-slate-50/60" aria-label="Notification categories">
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-200/70">
-              <button
-                type="button"
-                aria-pressed={tab === 'tasks'}
-                onClick={() => {
-                  setTab('tasks');
-                  setPage(1);
-                }}
-                className={`flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 text-xs font-medium transition-all ${
-                  tab === 'tasks'
-                    ? 'bg-white text-slate-900 font-semibold shadow-xs ring-1 ring-slate-900/5'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-                }`}
-              >
-                <span>Action required</span>
-                <span
-                  className={`inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none ${
-                    tab === 'tasks'
-                      ? actions > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
-                      : actions > 0 ? 'bg-amber-200/80 text-amber-900' : 'bg-slate-200 text-slate-600'
-                  }`}
-                >
-                  {actions}
-                </span>
-              </button>
+          <div
+            role="tablist"
+            aria-label="Notification categories"
+            className="grid grid-cols-2 border-b border-slate-200 bg-white px-4"
+          >
+            <button
+              id="tab-tasks"
+              type="button"
+              role="tab"
+              aria-selected={tab === 'tasks'}
+              aria-controls="notification-list-panel"
+              onClick={() => {
+                setTab('tasks');
+                setPage(1);
+              }}
+              className={`flex min-h-11 items-center justify-center gap-1.5 border-b-2 px-2 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary ${
+                tab === 'tasks'
+                  ? 'border-primary font-semibold text-primary'
+                  : 'border-transparent font-medium text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <span>Action required</span>
+              <span className="tabular-nums text-slate-500">({actions})</span>
+            </button>
 
-              <button
-                type="button"
-                aria-pressed={tab === 'updates'}
-                onClick={() => {
-                  setTab('updates');
-                  setPage(1);
-                }}
-                className={`flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 text-xs font-medium transition-all ${
-                  tab === 'updates'
-                    ? 'bg-white text-slate-900 font-semibold shadow-xs ring-1 ring-slate-900/5'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-                }`}
-              >
-                <span>Updates</span>
-                <span
-                  className={`inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none ${
-                    tab === 'updates'
-                      ? unread > 0 ? 'bg-primary/10 text-primary' : 'bg-slate-100 text-slate-600'
-                      : unread > 0 ? 'bg-blue-100 text-primary' : 'bg-slate-200 text-slate-600'
-                  }`}
-                >
-                  {unread}
-                </span>
-              </button>
-            </div>
+            <button
+              id="tab-updates"
+              type="button"
+              role="tab"
+              aria-selected={tab === 'updates'}
+              aria-controls="notification-list-panel"
+              onClick={() => {
+                setTab('updates');
+                setPage(1);
+              }}
+              className={`flex min-h-11 items-center justify-center gap-1.5 border-b-2 px-2 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary ${
+                tab === 'updates'
+                  ? 'border-primary font-semibold text-primary'
+                  : 'border-transparent font-medium text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <span>Updates</span>
+              <span className="tabular-nums text-slate-500">({unread})</span>
+            </button>
           </div>
 
           {/* List Area */}
-          <div className="max-h-[min(60vh,30rem)] overflow-y-auto divide-y divide-slate-100">
+          <div
+            id="notification-list-panel"
+            role="tabpanel"
+            aria-labelledby={tab === 'tasks' ? 'tab-tasks' : 'tab-updates'}
+            className="max-h-[min(60vh,30rem)] overflow-y-auto divide-y divide-slate-200"
+          >
             {list.isLoading && (
               <div className="p-4 space-y-3" role="status">
                 <p className="sr-only">Loading notifications…</p>
                 {[1, 2, 3].map(i => (
-                  <div key={i} className="flex items-start gap-3 p-3 animate-pulse rounded-xl bg-slate-50">
-                    <div className="h-9 w-9 rounded-xl bg-slate-200 shrink-0" />
-                    <div className="flex-1 space-y-2">
-                      <div className="h-3 w-1/3 bg-slate-200 rounded" />
-                      <div className="h-4 w-3/4 bg-slate-200 rounded" />
-                      <div className="h-3 w-1/4 bg-slate-100 rounded" />
-                    </div>
+                  <div key={i} className="space-y-2 py-2 animate-pulse">
+                    <div className="h-3 w-1/3 bg-slate-200 rounded" />
+                    <div className="h-4 w-5/6 bg-slate-200 rounded" />
                   </div>
                 ))}
               </div>
@@ -329,15 +259,13 @@ export default function NotificationBell() {
 
             {list.isError && (
               <div className="p-6 text-center" role="alert">
-                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-red-100 text-error mb-2">
-                  <AlertCircle className="h-5 w-5" aria-hidden="true" />
-                </div>
+                <AlertCircle className="mx-auto h-5 w-5 text-error mb-2" aria-hidden="true" />
                 <p className="text-sm font-semibold text-slate-900">Notifications couldn’t be loaded</p>
-                <p className="mt-1 text-xs text-slate-500">There was a problem fetching your records.</p>
+                <p className="mt-1 text-xs text-slate-600">There was a problem fetching your records.</p>
                 <button
                   type="button"
                   onClick={() => list.refetch()}
-                  className="mt-3 inline-flex min-h-9 items-center justify-center rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-200 hover:text-slate-900 transition-colors"
+                  className="mt-3 inline-flex min-h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                 >
                   Try again
                 </button>
@@ -345,28 +273,28 @@ export default function NotificationBell() {
             )}
 
             {list.data?.results?.length === 0 && (
-              <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100/80 text-slate-400 mb-3 border border-slate-200/50 shadow-inner">
-                  {tab === 'tasks' ? (
-                    <CheckCircle2 className="h-6 w-6 text-emerald-600" aria-hidden="true" />
-                  ) : (
-                    <Inbox className="h-6 w-6 text-slate-400" aria-hidden="true" />
-                  )}
-                </div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  {tab === 'tasks' ? 'No tasks requiring action' : 'No updates yet'}
-                </h3>
-                <p className="mt-1 text-xs text-slate-500 max-w-[220px]">
-                  {tab === 'tasks' ? 'No new tasks.' : 'No updates.'}
+              <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
+                {tab === 'tasks' ? (
+                  <CheckCircle2 className="h-5 w-5 text-[#15803d] mb-2" aria-hidden="true" />
+                ) : (
+                  <Inbox className="h-5 w-5 text-slate-400 mb-2" aria-hidden="true" />
+                )}
+                <p className="text-sm font-semibold text-slate-900">
+                  {tab === 'tasks' ? 'All caught up' : 'No updates yet'}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {tab === 'tasks'
+                    ? 'Pending approvals and assigned tasks appear here.'
+                    : 'Status changes on your requests appear here.'}
                 </p>
               </div>
             )}
 
             {list.data?.results?.map(item => {
-              const meta = getSourceMeta(item, tab);
-              const Icon = meta.icon;
+              const moduleLabel = getModuleLabel(item, tab);
               const isUnread = item.id && !item.read_at;
               const isTask = tab === 'tasks';
+              const hasPath = Boolean(notificationPath(item));
               const isItemPending =
                 dismiss.isPending &&
                 (item.id ? dismiss.variables?.id === item.id : dismiss.variables?.key === item.key);
@@ -378,68 +306,63 @@ export default function NotificationBell() {
                   onClick={() => dismiss.mutate(item)}
                   disabled={dismiss.isPending}
                   aria-busy={isItemPending}
-                  className={`group relative flex w-full items-start gap-3.5 p-3.5 text-left transition-all hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary disabled:opacity-60 ${
-                    isUnread ? 'bg-blue-50/40 hover:bg-blue-50/70' : 'bg-white'
+                  className={`group flex w-full items-start gap-3 px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary disabled:opacity-60 ${
+                    isUnread
+                      ? 'bg-blue-50/40 hover:bg-blue-50/70'
+                      : 'bg-white hover:bg-slate-50'
                   }`}
                 >
-                  {isUnread && (
-                    <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-primary" aria-hidden="true" />
-                  )}
-
-                  <div
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-transform group-hover:scale-105 shadow-xs ${meta.bg}`}
+                  <span
+                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                      isTask
+                        ? 'bg-[#b45309]'
+                        : isUnread
+                          ? 'bg-primary'
+                          : 'bg-transparent'
+                    }`}
                     aria-hidden="true"
-                  >
-                    <Icon className="h-4 w-4" />
-                  </div>
+                  />
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span
-                        className={`inline-flex items-center text-[11px] font-semibold tracking-wide uppercase ${
-                          isTask ? 'text-amber-700' : isUnread ? 'text-primary font-bold' : 'text-slate-500'
-                        }`}
-                      >
-                        {isTask ? 'Action required' : isUnread ? 'Unread update' : meta.label}
-                      </span>
-                      {item.created_at && (
-                        <time
-                          className="text-[11px] text-slate-600 shrink-0 tabular-nums"
-                          dateTime={item.created_at}
-                          title={new Date(item.created_at).toLocaleString()}
-                        >
-                          {formatTime(item.created_at)}
-                        </time>
-                      )}
-                    </div>
-
                     <p
-                      className={`text-sm leading-snug break-words transition-colors ${
+                      className={`text-sm leading-snug break-words ${
                         isUnread || isTask
-                          ? 'font-semibold text-slate-900 group-hover:text-primary'
-                          : 'font-normal text-slate-700 group-hover:text-slate-900'
+                          ? 'font-semibold text-slate-900'
+                          : 'font-normal text-slate-700'
                       }`}
                     >
                       {item.title}
                     </p>
 
-                    <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-primary">
-                      {notificationPath(item) ? (
+                    <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+                      <span
+                        className={`font-medium ${
+                          isTask ? 'text-[#b45309]' : isUnread ? 'text-primary' : 'text-slate-600'
+                        }`}
+                      >
+                        {isTask ? `Action required · ${moduleLabel}` : moduleLabel}
+                      </span>
+                      {item.created_at && (
                         <>
-                          <span>Open record</span>
-                          <ArrowUpRight
-                            className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                            aria-hidden="true"
-                          />
-                        </>
-                      ) : (
-                        <>
-                          <span>Dismiss notification</span>
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span aria-hidden="true">·</span>
+                          <time
+                            className="tabular-nums"
+                            dateTime={item.created_at}
+                            title={new Date(item.created_at).toLocaleString()}
+                          >
+                            {formatTime(item.created_at)}
+                          </time>
                         </>
                       )}
                     </div>
                   </div>
+
+                  {hasPath && (
+                    <ChevronRight
+                      className="mt-0.5 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-primary"
+                      aria-hidden="true"
+                    />
+                  )}
                 </button>
               );
             })}
@@ -447,7 +370,7 @@ export default function NotificationBell() {
             {dismiss.isError && (
               <p
                 role="alert"
-                className="p-3 mx-4 my-2 rounded-lg bg-red-50 text-xs font-medium text-error border border-red-200/80"
+                className="p-3 mx-4 my-2 rounded-md bg-red-50 text-xs font-medium text-error border border-red-200"
               >
                 Could not dismiss notification. Try again.
               </p>
@@ -458,13 +381,13 @@ export default function NotificationBell() {
           {list.data?.count > 10 && (
             <nav
               aria-label="Notification pages"
-              className="flex items-center justify-between border-t border-slate-200/80 px-4 py-2.5 bg-slate-50/50 text-xs text-slate-600"
+              className="flex items-center justify-between border-t border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600"
             >
               <button
                 type="button"
                 disabled={page === 1}
                 onClick={() => setPage(page - 1)}
-                className="inline-flex min-h-9 items-center gap-1 rounded-md px-2.5 font-medium text-primary hover:bg-slate-200/60 disabled:text-slate-400 disabled:hover:bg-transparent transition-colors"
+                className="inline-flex min-h-11 items-center gap-1 rounded-md px-2.5 font-medium text-primary hover:bg-slate-100 disabled:text-slate-400 disabled:hover:bg-transparent transition-colors"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 <span>Previous</span>
@@ -476,7 +399,7 @@ export default function NotificationBell() {
                 type="button"
                 disabled={page * 10 >= list.data.count}
                 onClick={() => setPage(page + 1)}
-                className="inline-flex min-h-9 items-center gap-1 rounded-md px-2.5 font-medium text-primary hover:bg-slate-200/60 disabled:text-slate-400 disabled:hover:bg-transparent transition-colors"
+                className="inline-flex min-h-11 items-center gap-1 rounded-md px-2.5 font-medium text-primary hover:bg-slate-100 disabled:text-slate-400 disabled:hover:bg-transparent transition-colors"
               >
                 <span>Next</span>
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />

@@ -1,4 +1,4 @@
-from rest_framework import viewsets, parsers
+from rest_framework import viewsets, parsers, serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -79,6 +79,7 @@ class EmployeeDocumentViewSet(viewsets.ModelViewSet):
             existing.verified_at = None
             existing.save()
             serializer.instance = existing
+            AuditLog.objects.create(user=user, action=f"Replaced document '{doc_type}' for {employee.first_name} {employee.last_name}")
             return
 
         serializer.save(employee=employee, file_name=file_name)
@@ -97,12 +98,15 @@ class EmployeeDocumentViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         self._check_principal_write(instance)
+        user = self.request.user
+        if instance.verified and not (user.is_superuser or user.role in [Role.HR, Role.SUPERINTENDENT]):
+            raise ValidationError({"detail": "Verified 201 official documents cannot be deleted."})
         instance.delete()
 
     @action(detail=True, methods=['POST'], permission_classes=[IsHROrSuperintendent])
     def verify(self, request, pk=None):
         doc = self.get_object()
-        verified = request.data.get('verified', True)
+        verified = serializers.BooleanField().run_validation(request.data.get('verified', True))
         doc.verified = verified
         doc.verified_by = request.user if verified else None
         doc.verified_at = timezone.now() if verified else None

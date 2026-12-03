@@ -98,7 +98,7 @@ const PersonnelFormModal = ({ isOpen, onClose, onSubmit, isPending, schools, ini
   }, [isOpen, initialData, reset, setValue]);
 
   const { data: salaryGrades } = useQuery({
-    queryKey: ['salary-grades'],
+    queryKey: [QUERY_KEYS.SALARY_GRADES],
     queryFn: ({ signal }) => fetchAllPages('salary-grades/', {}, signal),
     enabled: isOpen,
   });

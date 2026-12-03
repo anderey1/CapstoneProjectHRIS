@@ -2,15 +2,13 @@ from django.db.models import CharField, Count, Q, Value
 from django.db.models.functions import Cast, Concat
 
 from ..models import Applicant, Employee, EmployeeDocument, LeaveRequest, NotificationTaskDismissal, Payroll, ProvidentLoan, Role
-from ..views.leave.viewset import LeaveViewSet
+from .leave_scope import visible_leaves_for_user
 
 
 def task_sources(request, include_dismissed=False):
     user = request.user
     profile = getattr(user, 'employee_profile', None)
-    leave_view = LeaveViewSet()
-    leave_view.request = request
-    visible = leave_view.get_queryset()
+    visible = visible_leaves_for_user(user)
     eligible = Q(workflow='teaching', status='returned', employee__user=user)
     if profile:
         eligible |= Q(workflow='teaching', status='pending_supervisor', assigned_principal=profile)
@@ -24,9 +22,15 @@ def task_sources(request, include_dismissed=False):
     leaves = visible.filter(eligible).exclude(~Q(status='returned') & Q(employee__user=user)).order_by('pk')
     sources = [('leave', leaves, '/my-leaves?tab=approvals' if user.role == Role.PRINCIPAL else '/my-leaves')]
     manager = user.is_superuser or user.role in (Role.HR, Role.SUPERINTENDENT)
-    finance = manager or user.role == Role.ACCOUNTANT
-    if finance:
-        sources.append(('loan', ProvidentLoan.objects.filter(status__in=['pending', 'verified', 'approved']).order_by('pk'), '/loan-management'))
+    loan_statuses = []
+    if user.is_superuser or user.role == Role.SUPERINTENDENT:
+        loan_statuses = ['pending', 'verified', 'approved']
+    elif user.role == Role.ACCOUNTANT:
+        loan_statuses = ['pending', 'approved']
+    elif user.role == Role.HR:
+        loan_statuses = ['pending']
+    if loan_statuses:
+        sources.append(('loan', ProvidentLoan.objects.filter(status__in=loan_statuses).order_by('pk'), '/loan-management'))
     if user.is_superuser or user.role == Role.SUPERINTENDENT:
         sources.append(('payroll_approval', Payroll.objects.filter(status='draft').order_by().values('cutoff_period').annotate(total=Count('pk')).order_by('cutoff_period'), '/payroll-management'))
     if user.is_superuser or user.role == Role.ACCOUNTANT:

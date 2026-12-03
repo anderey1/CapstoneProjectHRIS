@@ -1,6 +1,7 @@
+from datetime import timedelta
 from decimal import Decimal
-from django.utils import timezone
-from ..models import Attendance, ProvidentLoan
+from ..models import Attendance, LeaveRequest, ProvidentLoan
+
 
 class PayrollCalculator:
     """
@@ -32,8 +33,6 @@ class PayrollCalculator:
             ).values_list('date', flat=True))
 
             # Credit approved paid leave days falling on weekdays within the cutoff
-            from ..models import LeaveRequest
-            from datetime import timedelta
             approved_leaves = LeaveRequest.objects.filter(
                 employee=employee,
                 status='approved',
@@ -42,21 +41,47 @@ class PayrollCalculator:
             )
             leave_dates = set()
             for lv in approved_leaves:
+                paid_cap = lv.approved_days_with_pay or 0
+                unpaid_days = lv.approved_days_without_pay or 0
+                if unpaid_days > 0 and paid_cap <= 0:
+                    continue
                 curr = max(lv.start_date, start_date)
                 limit = min(lv.end_date, end_date)
+                credited = 0
                 while curr <= limit:
                     if curr.weekday() < 5:  # Mon-Fri
+                        if paid_cap > 0 and credited >= paid_cap:
+                            break
                         leave_dates.add(curr)
+                        credited += 1
                     curr += timedelta(days=1)
 
             total_credited_dates = present_dates.union(leave_dates)
             days_worked = Decimal(str(len(total_credited_dates)))
 
-        # 2. Basic Salary earned based on attendance
+        # 2. Zero-day cutoff: no earnings, no PERA, no deductions
+        if days_worked <= Decimal('0.0'):
+            zero = Decimal('0.00')
+            return {
+                'days_worked': Decimal('0.0'),
+                'basic_salary': zero,
+                'pera': zero,
+                'gross_salary': zero,
+                'gsis': zero,
+                'sss': zero,
+                'philhealth': zero,
+                'pagibig': zero,
+                'tax': zero,
+                'loans': zero,
+                'total_deductions': zero,
+                'net_salary': zero,
+            }
+
+        # 3. Basic Salary earned based on attendance
         daily_rate = monthly_salary / cls.WORKING_DAYS
         calculated_basic = (daily_rate * days_worked).quantize(Decimal('0.01'))
 
-        # 3. Mandatory Deductions
+        # 4. Mandatory Deductions
         # GSIS: 9% of basic monthly salary, split into semi-monthly cutoff
         gsis_ded = ((monthly_salary * cls.GSIS_RATE) / Decimal('2.0')).quantize(Decimal('0.01'))
 
@@ -82,7 +107,7 @@ class PayrollCalculator:
         active_loans = ProvidentLoan.objects.filter(employee=employee, status='released')
         for active_loan in active_loans:
             standard_payment = (active_loan.monthly_payment / Decimal('2.0')).quantize(Decimal('0.01'))
-            remaining_balance = active_loan.current_balance
+            remaining_balance = max(active_loan.current_balance, Decimal('0.00'))
             loan_ded += min(standard_payment, remaining_balance)
 
         pera = cls.PERA_SEMI_MONTHLY
@@ -96,7 +121,7 @@ class PayrollCalculator:
             'pera': pera,
             'gross_salary': gross_salary,
             'gsis': gsis_ded,
-            'sss': gsis_ded, # Legacy alias for GSIS
+            'sss': gsis_ded,  # Legacy alias for GSIS
             'philhealth': philhealth_ded,
             'pagibig': pagibig_ded,
             'tax': tax_ded,

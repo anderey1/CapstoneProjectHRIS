@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Key } from 'lucide-react';
 import api from '../../api/axios';
+import { QUERY_KEYS } from '../../api/queryKeys';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { 
@@ -67,7 +68,7 @@ const Profile = () => {
 
   // Fetch current user / employee details
   const { data: me, isLoading, isError, refetch, isFetching } = useQuery({
-    queryKey: id ? ['employee', id] : ['me'],
+    queryKey: id ? ['employee', id] : [QUERY_KEYS.ME],
     queryFn: () => {
       const endpoint = id ? `employees/${id}/` : 'employees/me/';
       return api.get(endpoint).then(res => res.data);
@@ -75,7 +76,7 @@ const Profile = () => {
   });
 
   const { data: myProfile } = useQuery({
-    queryKey: ['me-profile-tab-check'],
+    queryKey: [QUERY_KEYS.ME],
     queryFn: () => api.get('employees/me/').then(res => res.data),
     enabled: !!id
   });
@@ -128,12 +129,12 @@ const Profile = () => {
   const updateMutation = useMutation({
     mutationFn: (updatedData) => {
       const endpoint = id ? `employees/${id}/` : 'employees/me/';
-      return api.patch(endpoint, updatedData);
+      return api.patch(endpoint, updatedData).then((res) => res.data);
     },
     onSuccess: (data) => {
-      queryClient.setQueryData(id ? ['employee', id] : ['me'], data);
-      queryClient.invalidateQueries({ queryKey: id ? ['employee', id] : ['me'] });
-      queryClient.invalidateQueries({ queryKey: ['employees'] });
+      queryClient.setQueryData(id ? ['employee', id] : [QUERY_KEYS.ME], data);
+      queryClient.invalidateQueries({ queryKey: id ? ['employee', id] : [QUERY_KEYS.ME] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.EMPLOYEES] });
       setActiveModal(null);
       setModalData(null);
       setModalIndex(null);
@@ -294,6 +295,15 @@ const Profile = () => {
     });
   };
 
+  const NESTED_FIELD_MAP = {
+    education: 'education',
+    family: 'family',
+    eligibility: 'eligibilities',
+    eligibilities: 'eligibilities',
+    work: 'work_experience',
+    work_experience: 'work_experience',
+  };
+
   // Save Modal Action for PDS CRUD
   const handleSaveModal = () => {
     if (!modalData) return;
@@ -301,21 +311,23 @@ const Profile = () => {
     if (activeModal === 'personal') {
       updateMutation.mutate(modalData);
     } else {
-      const currentList = [...(me?.[activeModal] || [])];
+      const apiField = NESTED_FIELD_MAP[activeModal] || activeModal;
+      const currentList = [...(me?.[apiField] || [])];
       if (modalIndex !== null) {
         currentList[modalIndex] = modalData;
       } else {
         currentList.push(modalData);
       }
-      updateMutation.mutate({ [activeModal]: currentList });
+      updateMutation.mutate({ [apiField]: currentList });
     }
   };
 
   const handleDeleteNested = (field, index) => {
     if (window.confirm('Delete this record entry?')) {
-      const currentList = [...(me?.[field] || [])];
+      const apiField = NESTED_FIELD_MAP[field] || field;
+      const currentList = [...(me?.[apiField] || [])];
       currentList.splice(index, 1);
-      updateMutation.mutate({ [field]: currentList });
+      updateMutation.mutate({ [apiField]: currentList });
     }
   };
 
@@ -372,13 +384,6 @@ const Profile = () => {
         type="file" 
         ref={photoInputRef}
         onChange={handlePhotoChange}
-        accept="image/*"
-        className="hidden"
-      />
-      <input 
-        type="file" 
-        ref={sigInputRef}
-        onChange={handleSigUpload}
         accept="image/*"
         className="hidden"
       />
@@ -496,7 +501,7 @@ const Profile = () => {
                   if (!canEditProfile) return;
                   setActiveModal('education');
                   setModalIndex(null);
-                  setModalData({ level: 'BACCALAUREATE', school_name: '', degree_course: '', period_from: '', period_to: '', highest_level: '', year_graduated: '', honors_received: '' });
+                  setModalData({ level: 'COLLEGE', school_name: '', degree_course: '', period_from: '', period_to: '', highest_level: '', year_graduated: '', honors_received: '' });
                 }}
                 onEdit={(e, idx) => {
                   if (!canEditProfile) return;
@@ -519,7 +524,7 @@ const Profile = () => {
                   if (!canEditProfile) return;
                   setActiveModal('eligibility');
                   setModalIndex(null);
-                  setModalData({ service: '', rating: '', date_of_exam: '', place_of_exam: '', license_no: '', license_date: '' });
+                  setModalData({ service: '', rating: '', date_of_exam: '', place_of_exam: '', license_number: '', validity_date: '' });
                 }}
                 onEdit={(el, idx) => {
                   if (!canEditProfile) return;

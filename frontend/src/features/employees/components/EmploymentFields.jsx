@@ -1,4 +1,4 @@
-import React, { useEffect, useId } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { ROLES, DEPED_POSITIONS } from '../../../utils/constants';
 
@@ -28,9 +28,12 @@ const EmploymentFields = ({ schools, salaryGrades, register, setValue, watch, er
   const selectedRole = watch('role');
   const selectedSchool = watch('school');
 
-  // Auto-set Salary & SG and sync Role when position changes
+  const prevPositionRef = useRef(selectedPosition);
+
+  // Auto-set Salary & SG and sync Role only when position changes
   useEffect(() => {
-    if (selectedPosition) {
+    if (selectedPosition && selectedPosition !== prevPositionRef.current) {
+      prevPositionRef.current = selectedPosition;
       const match = salaryGrades?.find(sg =>
         sg.label?.toLowerCase().includes(selectedPosition.trim().toLowerCase())
       );

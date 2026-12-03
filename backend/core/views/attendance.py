@@ -10,7 +10,7 @@ from ..permissions import IsHR, IsHROrSuperintendent
 from ..models import Attendance, Employee, AuditLog
 from ..serializers import AttendanceSerializer
 from .listing import PaginatedListMixin
-from ..utils.pdf_generator import generate_form_48
+from ..utils.pdf import generate_form_48
 from django.http import HttpResponse
 
 class AttendanceViewSet(PaginatedListMixin, viewsets.ModelViewSet):

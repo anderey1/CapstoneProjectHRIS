@@ -2,20 +2,14 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute';
 import MainLayout from './components/MainLayout';
 import { useAuth } from './context/AuthContext';
+import DashboardView from './features/dashboard/components/DashboardView';
+import { getDashboardTitle } from './features/dashboard/dashboardConfig';
 
 // Pages
 import Login from './pages/Login';
 import PasswordSetup from './pages/PasswordSetup';
 import Apply from './pages/Apply';
 import RegisterExisting from './pages/RegisterExisting';
-import AdminDashboard from './pages/admin/AdminDashboard';
-import HRDashboard from './pages/admin/HRDashboard';
-import AccountantDashboard from './pages/admin/AccountantDashboard';
-import SuperintendentDashboard from './pages/admin/SuperintendentDashboard';
-import EmployeeDashboard from './pages/employee/EmployeeDashboard';
-import PrincipalDashboard from './pages/employee/PrincipalDashboard';
-import TeachingDashboard from './pages/employee/TeachingDashboard';
-import NonTeachingDashboard from './pages/employee/NonTeachingDashboard';
 import Schools from './pages/admin/Schools';
 import Employees from './pages/admin/Employees';
 import LoanManagement from './pages/admin/LoanManagement';
@@ -29,7 +23,7 @@ import Payroll from './pages/admin/Payroll';
 import MyPayroll from './pages/employee/MyPayroll';
 import AttendanceManagement from './pages/admin/AttendanceManagement';
 import StaffDTRManagement from './pages/admin/StaffDTRManagement';
-import Attendance from './pages/shared/Attendance';
+import DTR from './pages/shared/DTR';
 import Profile from './pages/shared/Profile';
 import AuditLogs from './pages/admin/AuditLogs';
 
@@ -48,17 +42,6 @@ const DIRECTORY_ROLES = [...MANAGEMENT_ROLES, 'PRINCIPAL'];
  */
 function App() {
   const { user } = useAuth();
-  const role = user?.role;
-  const renderDashboard = () => {
-    if (user?.is_superuser) return <AdminDashboard />;
-    if (role === 'HR') return <HRDashboard />;
-    if (role === 'ACCOUNTANT') return <AccountantDashboard />;
-    if (role === 'SUPERINTENDENT') return <SuperintendentDashboard />;
-    if (role === 'PRINCIPAL') return <PrincipalDashboard />;
-    if (role === 'TEACHING') return <TeachingDashboard />;
-    if (role === 'NON_TEACHING') return <NonTeachingDashboard />;
-    return <EmployeeDashboard />;
-  };
 
   return (
     <div className="min-h-screen bg-base-200">
@@ -71,11 +54,11 @@ function App() {
 
         {/* Protected Layout Shell */}
         <Route element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
-          {/* Dashboard Home - Dispatched cleanly per role */}
-          <Route index element={renderDashboard()} />
+          {/* Dashboard Home */}
+          <Route index element={<DashboardView title={getDashboardTitle(user)} />} />
 
           {/* Shared / Self-Service Routes */}
-          <Route path="attendance" element={<Attendance />} />
+          <Route path="attendance" element={<DTR />} />
           <Route path="dtr" element={<Navigate to="/attendance" replace />} />
           <Route path="profile" element={<Profile />} />
           <Route path="employees/:id" element={<Profile />} />

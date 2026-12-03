@@ -296,7 +296,7 @@ class EmployeeDocumentSerializer(serializers.ModelSerializer):
             'uploaded_at', 'verified', 'verified_by', 'verified_by_name',
             'verified_at', 'file_url'
         ]
-        read_only_fields = ['id', 'uploaded_at', 'verified_by', 'verified_at', 'file_url']
+        read_only_fields = ['id', 'employee', 'uploaded_at', 'verified', 'verified_by', 'verified_at', 'file_url']
 
     def get_file_url(self, obj):
         if obj.file:

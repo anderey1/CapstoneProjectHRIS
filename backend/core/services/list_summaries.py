@@ -2,8 +2,9 @@
 from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import Count, F, Q, Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
+from .performance import rpms_score_annotation
 
 
 def status_counts(queryset):
@@ -39,7 +40,7 @@ def list_summary(resource, queryset, user):
                            pending=queryset.filter(is_dtr_approved=False).count(),
                            departments=list(queryset.exclude(employee__department__isnull=True).exclude(employee__department='').order_by('employee__department').values_list('employee__department', flat=True).distinct()))
     elif resource == 'performancereview':
-        scored = queryset.annotate(score=F('quality_score') * 0.4 + F('behavior_score') * 0.3 + F('punctuality_score') * 0.3)
+        scored = queryset.annotate(score=rpms_score_annotation())
         summary.update(
             outstanding=scored.filter(score__gte=4.5).count(),
             verySatisfactory=scored.filter(score__gte=3.5, score__lt=4.5).count(),

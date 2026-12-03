@@ -54,8 +54,8 @@ const CivilServiceEligibilityTab = ({ me, onAdd, onEdit, onDelete, canEdit = tru
               <div className="text-xs text-slate-600 pt-2 border-t border-slate-100 space-y-1">
                 {el.date_of_exam && <p><span className="text-slate-400">Exam Date:</span> <span className="font-medium text-slate-800">{new Date(el.date_of_exam).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span></p>}
                 {el.place_of_exam && <p><span className="text-slate-400">Exam Center:</span> <span className="font-medium text-slate-800">{el.place_of_exam}</span></p>}
-                {el.license_no && <p><span className="text-slate-400">License No:</span> <span className="font-mono text-slate-800 font-medium">{el.license_no}</span></p>}
-                {el.license_date && <p><span className="text-slate-400">Validity:</span> <span className="font-medium text-slate-800">{new Date(el.license_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span></p>}
+                {el.license_number && <p><span className="text-slate-400">License No:</span> <span className="font-mono text-slate-800 font-medium">{el.license_number}</span></p>}
+                {el.validity_date && <p><span className="text-slate-400">Validity:</span> <span className="font-medium text-slate-800">{new Date(el.validity_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span></p>}
               </div>
             </div>
           ))}

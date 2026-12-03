@@ -3,7 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from ...models import Payroll, Role
 from ...permissions import IsHR, IsAccountant, IsSuperintendent
-from ...utils.pdf_generator import generate_general_payroll_pdf, generate_disbursement_voucher_pdf
+from ...utils.pdf import generate_general_payroll_pdf, generate_disbursement_voucher_pdf
 
 
 class PayrollExportActions:
@@ -52,7 +52,7 @@ class PayrollExportActions:
             return Response({"detail": "Payslip is not yet released."}, status=400)
 
         from django.http import HttpResponse
-        from ...utils.pdf_generator import generate_payslip_pdf
+        from ...utils.pdf import generate_payslip_pdf
 
         pdf_content = generate_payslip_pdf(payroll)
         response = HttpResponse(pdf_content, content_type='application/pdf')

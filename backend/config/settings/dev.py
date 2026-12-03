@@ -4,7 +4,7 @@ import os
 from .base import *  # noqa: F401,F403
 
 # Development only. Configure a private SECRET_KEY before deploying.
-SECRET_KEY = os.getenv('SECRET_KEY')
+SECRET_KEY = os.getenv('SECRET_KEY') or 'django-insecure-local-dev-only-change-before-deploy'
 
 DEBUG = True
 

@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from .services.performance import compute_rpms_score
 from .models import (
     User, Employee, School, Attendance, LeaveRequest, 
     ProvidentLoan, LoanPayment, LoanDocument, Payroll, 
@@ -84,9 +85,8 @@ class PerformanceReviewAdmin(admin.ModelAdmin):
     search_fields = ('employee__first_name', 'employee__last_name')
 
     def get_average_score(self, obj):
-        avg = (obj.punctuality_score + obj.quality_score + obj.behavior_score) / 3.0
-        return round(avg, 2)
-    get_average_score.short_description = 'Avg Score'
+        return compute_rpms_score(obj.punctuality_score, obj.quality_score, obj.behavior_score)
+    get_average_score.short_description = 'RPMS Score'
 
 class ApplicantDocumentInline(admin.TabularInline):
     model = ApplicantDocument

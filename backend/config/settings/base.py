@@ -126,6 +126,10 @@ REST_FRAMEWORK = {
     ),
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 10,
+    'DEFAULT_THROTTLE_RATES': {
+        'auth': '10/min',
+        'ai': '20/hour',
+    },
 }
 
 SIMPLE_JWT = {

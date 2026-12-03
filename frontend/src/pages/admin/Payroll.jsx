@@ -28,13 +28,14 @@ const Payroll = () => {
   const [searchTerm, setSearchTerm] = useState('');
 
   // Roles permission check
+  const isSuperuser = Boolean(user?.is_superuser);
   const isSuperintendent = user?.role === 'SUPERINTENDENT';
   const isAccountant = user?.role === 'ACCOUNTANT';
 
   // Permissions mapping
-  const canGenerate = isAccountant;
-  const canApprove = isSuperintendent;
-  const canRelease = isAccountant;
+  const canGenerate = isAccountant || isSuperuser;
+  const canApprove = isSuperintendent || isSuperuser;
+  const canRelease = isAccountant || isSuperuser;
 
   const {
     employees,

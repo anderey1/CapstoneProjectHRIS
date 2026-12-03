@@ -9,3 +9,4 @@ class PayrollSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payroll
         fields = '__all__'
+        read_only_fields = ['id', 'status', 'date_generated']

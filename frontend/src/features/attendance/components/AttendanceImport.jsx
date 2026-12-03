@@ -48,7 +48,7 @@ export default function AttendanceImport({ mode = 'import' }) {
       if (commit) {
         setPreview(null);
         setMessage(data.already_imported ? 'This file has already been imported.' : `Imported ${data.imported} punches. ${data.duplicates} duplicates skipped. DTR review is required.`);
-        for (const key of [QUERY_KEYS.ATTENDANCE, QUERY_KEYS.DASHBOARD_STATS, QUERY_KEYS.AUDIT_LOGS, QUERY_KEYS.CHARTS.ATTENDANCE_TRENDS]) {
+        for (const key of [QUERY_KEYS.ATTENDANCE, QUERY_KEYS.DASHBOARD_OPERATIONS, QUERY_KEYS.AUDIT_LOGS]) {
           client.invalidateQueries({ queryKey: [key] });
         }
       } else setPreview(data);

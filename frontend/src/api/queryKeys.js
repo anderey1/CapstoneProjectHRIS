@@ -17,18 +17,6 @@ export const QUERY_KEYS = {
   EMPLOYEE_DOCUMENTS: 'employee-documents',
   BIOMETRIC_MAPPINGS: 'biometric-mappings',
   SALARY_GRADES: 'salary-grades',
-  DASHBOARD_STATS: 'dashboard_stats',
   DASHBOARD_OPERATIONS: 'dashboard_operations',
   DASHBOARD_INSIGHT: 'dashboard_insight',
-  AI_SUMMARY: 'ai_summary',
-  CHARTS: {
-    LOAN_STATUS: 'loan_status_chart',
-    DEPARTMENT: 'department_chart',
-    ATTENDANCE_TRENDS: 'attendance_trends_chart',
-    PAYROLL: 'payroll_chart',
-    PERFORMANCE: 'performance_chart',
-    RECRUITMENT: 'recruitment_chart',
-    LEAVE_TYPES: 'leave_types_chart',
-    SCHOOLS: 'schools_chart',
-  },
 };

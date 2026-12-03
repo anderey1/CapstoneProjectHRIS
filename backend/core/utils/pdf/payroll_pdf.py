@@ -1,5 +1,6 @@
 from decimal import Decimal
 from io import BytesIO
+from xml.sax.saxutils import escape
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -19,7 +20,7 @@ def generate_general_payroll_pdf(cutoff_period, payrolls):
     cell_bold = ParagraphStyle('CellBold', parent=styles['Normal'], fontSize=7, fontName='Helvetica-Bold', alignment=1)
     
     elements.append(Paragraph("DEPARTMENT OF EDUCATION - DIVISION OF LUCENA CITY", title_style))
-    elements.append(Paragraph(f"GENERAL PAYROLL SHEET - FOR PERIOD: {cutoff_period.upper()}", subtitle_style))
+    elements.append(Paragraph(f"GENERAL PAYROLL SHEET - FOR PERIOD: {escape(str(cutoff_period)).upper()}", subtitle_style))
     
     # Table Header
     headers = [
@@ -85,19 +86,20 @@ def generate_general_payroll_pdf(cutoff_period, payrolls):
     for r_idx, row in enumerate(data):
         formatted_row = []
         for c_idx, val in enumerate(row):
+            safe_val = escape(str(val))
             if r_idx == 0:
-                formatted_row.append(Paragraph(f"<b>{val}</b>", cell_bold))
+                formatted_row.append(Paragraph(f"<b>{safe_val}</b>", cell_bold))
             elif r_idx == len(data) - 1:
-                formatted_row.append(Paragraph(f"<b>{val}</b>", cell_bold))
+                formatted_row.append(Paragraph(f"<b>{safe_val}</b>", cell_bold))
             else:
                 if c_idx == 1:
-                    formatted_row.append(Paragraph(val, ParagraphStyle('LeftCell', parent=cell_style, alignment=0)))
+                    formatted_row.append(Paragraph(safe_val, ParagraphStyle('LeftCell', parent=cell_style, alignment=0)))
                 elif c_idx == 11 and val != "ELECTRONICALLY SIGNED":
-                    formatted_row.append(Paragraph(val, ParagraphStyle('SigCell', parent=cell_style, alignment=1, fontSize=6)))
+                    formatted_row.append(Paragraph(safe_val, ParagraphStyle('SigCell', parent=cell_style, alignment=1, fontSize=6)))
                 elif c_idx == 11:
-                    formatted_row.append(Paragraph(f"<b>{val}</b>", ParagraphStyle('SigCellBold', parent=cell_bold, alignment=1, fontSize=6, textColor=colors.HexColor('#0038A8'))))
+                    formatted_row.append(Paragraph(f"<b>{safe_val}</b>", ParagraphStyle('SigCellBold', parent=cell_bold, alignment=1, fontSize=6, textColor=colors.HexColor('#0038A8'))))
                 else:
-                    formatted_row.append(Paragraph(val, cell_style))
+                    formatted_row.append(Paragraph(safe_val, cell_style))
         formatted_data.append(formatted_row)
         
     t = Table(formatted_data, colWidths=col_widths)
@@ -176,7 +178,7 @@ def generate_disbursement_voucher_pdf(cutoff_period, payrolls):
     
     dv_info = [
         [Paragraph("<b>Mode of Payment:</b>", body_bold), Paragraph("[X] LBP-ATM  [ ] Check  [ ] Others", body_style)],
-        [Paragraph("<b>Payee:</b>", body_bold), Paragraph(f"DepEd Lucena Division Employees (General Payroll - {cutoff_period})", body_style)],
+        [Paragraph("<b>Payee:</b>", body_bold), Paragraph(f"DepEd Lucena Division Employees (General Payroll - {escape(str(cutoff_period))})", body_style)],
         [Paragraph("<b>Station/Office:</b>", body_bold), Paragraph("Division of Lucena City", body_style)]
     ]
     
@@ -193,7 +195,7 @@ def generate_disbursement_voucher_pdf(cutoff_period, payrolls):
     particulars_data = [
         [Paragraph("<b>Particulars</b>", body_bold), Paragraph("<b>Amount (Php)</b>", body_bold)],
         [
-            Paragraph(f"To payment of semi-monthly salaries of teaching and non-teaching personnel for the period of <b>{cutoff_period}</b> per attached approved General Payroll Sheet.", body_style),
+            Paragraph(f"To payment of semi-monthly salaries of teaching and non-teaching personnel for the period of <b>{escape(str(cutoff_period))}</b> per attached approved General Payroll Sheet.", body_style),
             Paragraph(f"<b>Php {total_net:,.2f}</b>", ParagraphStyle('AmtStyle', parent=body_bold, alignment=1))
         ]
     ]
@@ -259,17 +261,17 @@ def generate_payslip_pdf(payroll):
     
     # Header
     elements.append(Paragraph("<b>DEPARTMENT OF EDUCATION - DIVISION OF LUCENA CITY</b>", title_style))
-    elements.append(Paragraph(f"OFFICIAL SALARY PAYSLIP - {payroll.cutoff_period.upper()}", subtitle_style))
+    elements.append(Paragraph(f"OFFICIAL SALARY PAYSLIP - {escape(str(payroll.cutoff_period)).upper()}", subtitle_style))
     
     # Employee Info Table
     emp = payroll.employee
     info_data = [
-        [Paragraph("<b>Employee Name:</b>", item_label), Paragraph(f"{emp.first_name} {emp.last_name}", item_label),
+        [Paragraph("<b>Employee Name:</b>", item_label), Paragraph(escape(f"{emp.first_name} {emp.last_name}"), item_label),
          Paragraph("<b>Employee No:</b>", item_label), Paragraph(str(emp.id), item_label)],
-        [Paragraph("<b>Position:</b>", item_label), Paragraph(emp.position or 'Teacher', item_label),
-         Paragraph("<b>School/Station:</b>", item_label), Paragraph(emp.school.name if emp.school else 'Main Office', item_label)],
-        [Paragraph("<b>Pay Period:</b>", item_label), Paragraph(payroll.cutoff_period, item_label),
-         Paragraph("<b>Status:</b>", item_label), Paragraph(payroll.status.upper(), item_label)]
+        [Paragraph("<b>Position:</b>", item_label), Paragraph(escape(emp.position or 'Teacher'), item_label),
+         Paragraph("<b>School/Station:</b>", item_label), Paragraph(escape(emp.school.name if emp.school else 'Main Office'), item_label)],
+        [Paragraph("<b>Pay Period:</b>", item_label), Paragraph(escape(str(payroll.cutoff_period)), item_label),
+         Paragraph("<b>Status:</b>", item_label), Paragraph(escape(str(payroll.status)).upper(), item_label)]
     ]
     t_info = Table(info_data, colWidths=[1.2*inch, 2.2*inch, 1.2*inch, 2.2*inch])
     t_info.setStyle(TableStyle([
@@ -283,7 +285,7 @@ def generate_payslip_pdf(payroll):
     # Financial Breakdown Table
     financial_data = [
         [Paragraph("<b>Earnings / Basic Pay</b>", section_style), "", Paragraph("<b>Deductions</b>", section_style), ""],
-        [Paragraph("Basic Monthly Salary", item_label), Paragraph(f"Php {emp.salary:,.2f}", item_val),
+        [Paragraph("Basic Monthly Salary", item_label), Paragraph(f"Php {(emp.salary or Decimal('0.00')):,.2f}", item_val),
          Paragraph("SSS Contribution", item_label), Paragraph(f"Php {payroll.sss:,.2f}", item_val)],
         [Paragraph("Days Worked (Standard: 11)", item_label), Paragraph(f"{payroll.days_worked}", item_val),
          Paragraph("PhilHealth", item_label), Paragraph(f"Php {payroll.philhealth:,.2f}", item_val)],

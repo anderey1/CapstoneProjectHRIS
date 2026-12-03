@@ -29,7 +29,7 @@ const StaffDTRManagement = () => {
   const client = useQueryClient();
   const approve = useMutation({
     mutationFn: () => api.post('attendance/approve_dtr/', { employee_id: selectedEmployeeId, month: selectedMonth }),
-    onSuccess: () => { client.invalidateQueries({ queryKey: [QUERY_KEYS.ATTENDANCE] }); client.invalidateQueries({ queryKey: [QUERY_KEYS.DASHBOARD_STATS] }); },
+    onSuccess: () => { client.invalidateQueries({ queryKey: [QUERY_KEYS.ATTENDANCE] }); client.invalidateQueries({ queryKey: [QUERY_KEYS.DASHBOARD_OPERATIONS] }); },
     onError: error => setErrorMessage(error.response?.data?.detail || 'DTR approval failed.'),
   });
   const [selectedMonth, setSelectedMonth] = useState(() => /^\d{4}-(0[1-9]|1[0-2])$/.test(params.get('month') || '') ? params.get('month') : new Date().toISOString().slice(0, 7)); // YYYY-MM

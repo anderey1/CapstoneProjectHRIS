@@ -1,4 +1,5 @@
 from rest_framework import viewsets
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from ...models import Payroll, AuditLog
 from ...serializers import PayrollSerializer
@@ -40,7 +41,14 @@ class PayrollViewSet(
             return base_qs.all()
         return base_qs.filter(employee__user=user)
 
+    def perform_update(self, serializer):
+        if serializer.instance.status != 'draft':
+            raise ValidationError({"detail": "Cannot modify payroll once approved or released."})
+        serializer.save()
+
     def perform_destroy(self, instance):
+        if instance.status == 'released':
+            raise ValidationError({"detail": "Cannot delete payroll once released."})
         AuditLog.objects.create(
             user=self.request.user,
             action=f"Deleted payroll: {instance.employee} ({instance.cutoff_period})"

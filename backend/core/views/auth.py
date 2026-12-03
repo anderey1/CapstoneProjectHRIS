@@ -1,5 +1,7 @@
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
+from ..throttling import AuthRateThrottle
+
 
 class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
     @classmethod
@@ -20,11 +22,9 @@ class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
         if username and '@' in username:
             from django.contrib.auth import get_user_model
             User = get_user_model()
-            try:
-                user = User.objects.get(email__iexact=username)
-                attrs['username'] = user.username
-            except User.DoesNotExist:
-                pass
+            matches = list(User.objects.filter(email__iexact=username)[:2])
+            if len(matches) == 1:
+                attrs['username'] = matches[0].username
 
         data = super().validate(attrs)
         data['id'] = self.user.id
@@ -35,5 +35,7 @@ class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
             data['employee_id'] = self.user.employee_profile.id
         return data
 
+
 class MyTokenObtainPairView(TokenObtainPairView):
     serializer_class = MyTokenObtainPairSerializer
+    throttle_classes = [AuthRateThrottle]

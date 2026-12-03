@@ -10,6 +10,7 @@ from rest_framework.filters import SearchFilter
 from rest_framework.response import Response
 
 from ..services.list_summaries import list_summary
+from ..services.performance import rpms_score_annotation
 
 
 AUDIT_MODULES = [
@@ -76,11 +77,6 @@ class PaginatedListMixin:
                 queryset = queryset.filter(status__in=statuses)
         if resource == 'employee' and params.get('exclude_self') == 'true':
             queryset = queryset.exclude(user=self.request.user)
-        if resource == 'leaverequest':
-            if params.get('scope') == 'mine':
-                queryset = queryset.filter(employee__user=self.request.user)
-            elif params.get('scope') == 'team':
-                queryset = queryset.exclude(employee__user=self.request.user)
         if resource == 'attendance':
             for param, maximum in (('month', 12), ('year', 9999)):
                 if params.get(param):
@@ -90,7 +86,7 @@ class PaginatedListMixin:
             if days:
                 queryset = queryset.filter(timestamp__gte=timezone.now() - timedelta(days=days))
         if resource == 'performancereview' and params.get('rating') not in (None, '', 'ALL'):
-            queryset = queryset.annotate(rpms_score=F('quality_score') * 0.4 + F('behavior_score') * 0.3 + F('punctuality_score') * 0.3)
+            queryset = queryset.annotate(rpms_score=rpms_score_annotation())
             ranges = {'O': (4.5, None), 'VS': (3.5, 4.5), 'S': (2.5, 3.5), 'US': (1.5, 2.5), 'P': (0, 1.5)}
             rating = params['rating']
             if rating == 'NE':

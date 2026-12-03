@@ -163,8 +163,8 @@ const PDSDetailModal = ({
                   <option value="ELEMENTARY">Elementary</option>
                   <option value="SECONDARY">Secondary</option>
                   <option value="VOCATIONAL">Vocational / Trade Course</option>
-                  <option value="BACCALAUREATE">Baccalaureate (College)</option>
-                  <option value="GRADUATE_STUDIES">Graduate Studies</option>
+                  <option value="COLLEGE">Baccalaureate (College)</option>
+                  <option value="GRADUATE">Graduate Studies</option>
                 </select>
               </div>
               <div className="space-y-1">
@@ -379,20 +379,20 @@ const PDSDetailModal = ({
               </div>
               <div className="grid grid-cols-2 gap-3.5">
                 <div className="space-y-1">
-                  <label htmlFor={fieldId('license_no')} className="text-xs font-medium text-slate-700">License Number</label>
-                  <input id={fieldId('license_no')}
+                  <label htmlFor={fieldId('license_number')} className="text-xs font-medium text-slate-700">License Number</label>
+                  <input id={fieldId('license_number')}
                     type="text" 
-                    value={modalData?.license_no || ''} 
-                    onChange={(e) => onFieldChange('license_no', e.target.value)}
+                    value={modalData?.license_number || ''} 
+                    onChange={(e) => onFieldChange('license_number', e.target.value)}
                     className="input input-bordered input-sm w-full rounded-md text-xs h-9 bg-white border-slate-300 focus:border-primary" 
                   />
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor={fieldId('license_date')} className="text-xs font-medium text-slate-700">License Date of Validity</label>
-                  <input id={fieldId('license_date')}
+                  <label htmlFor={fieldId('validity_date')} className="text-xs font-medium text-slate-700">License Date of Validity</label>
+                  <input id={fieldId('validity_date')}
                     type="date" 
-                    value={modalData?.license_date || ''} 
-                    onChange={(e) => onFieldChange('license_date', e.target.value)}
+                    value={modalData?.validity_date || ''} 
+                    onChange={(e) => onFieldChange('validity_date', e.target.value)}
                     className="input input-bordered input-sm w-full rounded-md text-xs h-9 bg-white border-slate-300 focus:border-primary" 
                   />
                 </div>

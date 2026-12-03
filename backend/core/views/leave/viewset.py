@@ -4,7 +4,8 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
 from ...services.leave_calendar import calendar_response
-from ...models import LeaveRequest, Role
+from ...services.leave_scope import visible_leaves_for_user
+from ...models import LeaveRequest
 from ...serializers import LeaveRequestSerializer
 from ..listing import PaginatedListMixin
 
@@ -19,9 +20,7 @@ class LeaveViewSet(
     viewsets.ModelViewSet,
 ):
     queryset = LeaveRequest.objects.all().order_by('-date_applied', '-pk')
-
     serializer_class = LeaveRequestSerializer
-
     permission_classes = [IsAuthenticated]
 
     @action(detail=False, methods=['get'])
@@ -33,49 +32,4 @@ class LeaveViewSet(
         return Response(calendar_response(year))
 
     def get_queryset(self):
-        from django.db.models import Q
-        user = self.request.user
-        base_qs = LeaveRequest.objects.select_related(
-            'employee',
-            'employee__user',
-            'employee__school', 'assigned_checker', 'assigned_principal', 'principal_signed_by'
-        ).prefetch_related('actions').order_by('-date_applied', '-pk')
-
-        if user.is_superuser:
-            return base_qs.all()
-
-        role = user.role
-        employee_profile = getattr(user, 'employee_profile', None)
-
-        if role == Role.PRINCIPAL:
-            scope = Q(employee__user=user)
-            if employee_profile and employee_profile.school_id:
-                scope |= Q(employee__school_id=employee_profile.school_id, employee__user__role=Role.TEACHING)
-            return base_qs.filter(scope)
-
-        if role == Role.HR:
-            # HR sees all leaves to validate and manage the queue
-            return base_qs.all()
-
-        elif role == Role.SUPERINTENDENT:
-            # Superintendent only sees leaves forwarded to them, or already approved,
-            # or rejected at the Superintendent stage.
-            return base_qs.filter(
-                Q(status='pending_superintendent') |
-                Q(status='approved') |
-                Q(status='rejected', rejection_stage='pending_superintendent')
-            )
-
-        # For other roles (TEACHING, NON_TEACHING, ACCOUNTANT):
-        # They can see their own leaves.
-        # If they are a supervisor (Principal/Head Teacher), they can also see leaves of their subordinates.
-        if employee_profile:
-            scope = (
-                Q(employee__user=user) |
-                Q(employee__supervisor=employee_profile, workflow='standard') |
-                Q(assigned_principal=employee_profile) |
-                Q(actions__actor=user)
-            )
-            return base_qs.filter(scope).distinct()
-
-        return base_qs.filter(employee__user=user)
+        return visible_leaves_for_user(self.request.user)

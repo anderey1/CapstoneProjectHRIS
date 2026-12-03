@@ -1,4 +1,5 @@
 from rest_framework import viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from ...models import ProvidentLoan
 from ...serializers import LoanSerializer
@@ -37,3 +38,15 @@ class LoanViewSet(
         if user.is_management:
             return base_qs.all()
         return base_qs.filter(employee__user=user)
+
+    def perform_update(self, serializer):
+        if serializer.instance.status != 'pending':
+            raise PermissionDenied("Only pending loans can be modified.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.status in ('released', 'paid'):
+            raise PermissionDenied("Released or paid loans cannot be deleted.")
+        if not self.request.user.is_management and instance.status != 'pending':
+            raise PermissionDenied("Only pending loans can be deleted.")
+        instance.delete()

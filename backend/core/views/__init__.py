@@ -5,7 +5,7 @@ from .loan import LoanViewSet
 from .payroll import PayrollViewSet
 from .recruitment import ApplicantViewSet
 from .performance import PerformanceReviewViewSet
-from .analytics import dashboard_stats, dashboard_ai_summary, analytics_detail
+from .analytics import dashboard_stats
 from .auth import MyTokenObtainPairView
 from .audit import AuditLogViewSet
 from .pds import PDSExtractionView
@@ -22,8 +22,6 @@ __all__ = [
     'ApplicantViewSet',
     'PerformanceReviewViewSet',
     'dashboard_stats',
-    'dashboard_ai_summary',
-    'analytics_detail',
     'MyTokenObtainPairView',
     'AuditLogViewSet',
     'PDSExtractionView',

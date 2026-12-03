@@ -42,7 +42,9 @@ const MainLayout = () => {
       const next = !prev;
       try {
         localStorage.setItem('sidebar-collapsed', String(next));
-      } catch {}
+      } catch {
+        // ignore storage errors
+      }
       return next;
     });
   };

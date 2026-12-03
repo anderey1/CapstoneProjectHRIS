@@ -41,6 +41,20 @@ export const SCOPE_META = {
   division: { label: 'Division records' },
 };
 
+const DASHBOARD_TITLES = {
+  HR: 'HR operations dashboard',
+  ACCOUNTANT: 'Finance dashboard',
+  SUPERINTENDENT: 'Division operations dashboard',
+  PRINCIPAL: 'School workspace',
+  TEACHING: 'My dashboard',
+  NON_TEACHING: 'My dashboard',
+};
+
+export function getDashboardTitle(user) {
+  if (user?.is_superuser) return 'System administration dashboard';
+  return DASHBOARD_TITLES[user?.role] || 'My dashboard';
+}
+
 export function formatChartValue(value, unit) {
   const number = Number(value);
   if (!Number.isFinite(number)) return '0';

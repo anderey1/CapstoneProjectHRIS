@@ -54,8 +54,12 @@ class LoanPaymentActions:
         }, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['post'], permission_classes=[IsHR])
+    @transaction.atomic
     def pay(self, request, pk=None):
         loan = self.get_object()
+        loan = ProvidentLoan.objects.select_for_update().get(pk=loan.pk)
+        if loan.status != 'released':
+            return Response({"detail": "Only released loans can be marked as paid."}, status=status.HTTP_400_BAD_REQUEST)
         loan.status = 'paid'
         loan.save()
         AuditLog.objects.create(user=request.user, action=f"Paid Loan: {loan.employee}")

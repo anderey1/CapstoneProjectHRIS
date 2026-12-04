@@ -1,4 +1,0 @@
-﻿section_unit,employee_id,employee_name,month,year,filename,date,am_in,am_out,pm_in,pm_out,late,total_am,total_pm,ot_ut,hours_ot_ut,attendance,remarks
-School Administration,2026-LCNHS-0010,Rica Villanueva,December,2026,Dec_2026_Flat_CSV,2026-12-01,07:48,12:00,13:00,17:00,0.00,4.00,4.00,,0.00,Present,
-School Administration,2026-LCNHS-0010,Rica Villanueva,December,2026,Dec_2026_Flat_CSV,2026-12-02,08:20,12:00,13:00,17:00,00:20,,,,,Late,Jeepney delay
-School Administration,2026-LCNHS-0010,Rica Villanueva,December,2026,Dec_2026_Flat_CSV,2026-12-03,07:55,12:00,13:00,17:30,,,,OT,0.50,Present,Closing inventory

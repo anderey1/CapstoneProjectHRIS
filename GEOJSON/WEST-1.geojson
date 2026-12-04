@@ -1,0 +1,63 @@
+{
+  "type": "FeatureCollection",
+  "generator": "overpass-turbo",
+  "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
+  "timestamp": "2026-12-04T08:24:27Z",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "relation/16200509",
+      "properties": {
+        "@id": "relation/16200509",
+        "addr:city": "Lucena",
+        "addr:province": "Quezon",
+        "addr:street": "M. L. Tagarao Street",
+        "addr:village": "Ilaya Iyam",
+        "amenity": "school",
+        "isced:level": "1",
+        "name": "Lucena West I Elementary School",
+        "operator": "Lucena West District Lucena City Schools Division, DepEd",
+        "operator:type": "public",
+        "population:pupils:2012": "3452",
+        "population:pupils:2015": "3967",
+        "ref": "109742",
+        "source": "Department of Education, Philippines",
+        "source:date": "2012",
+        "specialized_education": "special_needs",
+        "start_date": "1903",
+        "type": "multipolygon"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              121.6056263,
+              13.9354598
+            ],
+            [
+              121.6049343,
+              13.935466
+            ],
+            [
+              121.6049235,
+              13.9343418
+            ],
+            [
+              121.6056873,
+              13.9343349
+            ],
+            [
+              121.6056981,
+              13.9354591
+            ],
+            [
+              121.6056263,
+              13.9354598
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

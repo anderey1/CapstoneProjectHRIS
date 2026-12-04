@@ -1,11 +1,28 @@
 import { useEffect, useRef } from 'react';
-import { Menu, UserCircle } from 'lucide-react';
+import { CheckCircle2, Menu, UserCircle } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import api from '../api/axios';
+import { QUERY_KEYS } from '../api/queryKeys';
+import { LOCATION_REFRESH_EVENT } from '../features/location/hooks/useLocationReporter';
+import { formatRelativeTime } from '../features/location/utils/locationFormatters';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import NotificationBell from './NotificationBell';
 
 const Navbar = ({ toggleDrawer, isDrawerOpen = false }) => {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
+  const locationMeQuery = useQuery({
+    queryKey: [QUERY_KEYS.LOCATION_ME, user?.id ?? null],
+    queryFn: async () => {
+      const { data } = await api.get('locations/me/');
+      return data;
+    },
+    enabled: Boolean(user?.id),
+    staleTime: 30_000,
+  });
+  const loc = locationMeQuery.data?.location;
+  const assignedSchool = locationMeQuery.data?.assigned_school;
+  const isInsideFacility = loc?.status === 'in_facility';
   const accountMenu = useRef(null);
 
   useEffect(() => {
@@ -45,6 +62,18 @@ const Navbar = ({ toggleDrawer, isDrawerOpen = false }) => {
         )}
       </div>
       <div className="flex shrink-0 items-center gap-3">
+        {isInsideFacility && (
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event(LOCATION_REFRESH_EVENT))}
+            title={`Inside ${loc.detected_school_name || assignedSchool?.name || 'assigned facility'} · updated ${formatRelativeTime(loc.last_ping_at)}. Click to refresh location.`}
+            aria-label={`Inside ${loc.detected_school_name || assignedSchool?.name || 'assigned facility'}. Click to refresh location.`}
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+            <span className="hidden sm:inline">Inside facility</span>
+          </button>
+        )}
         <span className="hidden text-xs text-slate-600 md:block">{currentDate}</span>
         <NotificationBell />
         <details

@@ -1,0 +1,66 @@
+{
+  "type": "FeatureCollection",
+  "generator": "overpass-turbo",
+  "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
+  "timestamp": "2026-12-04T10:39:37Z",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "way/289176032",
+      "properties": {
+        "@id": "way/289176032",
+        "addr:city": "Lucena",
+        "addr:postcode": "4301",
+        "addr:province": "Quezon",
+        "addr:street": "Doña Aurora Boulevard",
+        "addr:village": "Gulang-Gulang",
+        "amenity": "school",
+        "isced:level": "1",
+        "name": "Gulang-Gulang Elementary School",
+        "operator": "Lucena North District Lucena City Schools Division, DepEd",
+        "operator:type": "public",
+        "population:pupils:2012": "1583",
+        "population:pupils:2015": "1799",
+        "ref": "109717",
+        "source": "Department of Education, Philippines",
+        "source:date": "2012",
+        "start_date": "1941"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              121.6083475,
+              13.9600469
+            ],
+            [
+              121.6086512,
+              13.9591385
+            ],
+            [
+              121.6090109,
+              13.9593693
+            ],
+            [
+              121.6090042,
+              13.9601398
+            ],
+            [
+              121.6089515,
+              13.960125
+            ],
+            [
+              121.6088425,
+              13.9602239
+            ],
+            [
+              121.6083475,
+              13.9600469
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

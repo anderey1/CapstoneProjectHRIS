@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from ..models import Employee, School, Role, SalaryGrade, EmployeeDocument
+from ..utils.geofence import normalize_boundary_geojson
 from .pds_details import (
     FamilyMemberSerializer, EducationSerializer, 
     EligibilitySerializer, WorkExperienceSerializer
@@ -18,6 +19,19 @@ class SchoolSerializer(serializers.ModelSerializer):
     latitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-90, max_value=90, required=False, allow_null=True)
     longitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-180, max_value=180, required=False, allow_null=True)
     radius_meters = serializers.IntegerField(min_value=1, default=100)
+    boundary_geojson = serializers.JSONField(required=False, allow_null=True)
+    has_polygon = serializers.SerializerMethodField()
+
+    def get_has_polygon(self, obj):
+        return bool(obj.boundary_geojson)
+
+    def validate_boundary_geojson(self, value):
+        if value is None or value == '':
+            return None
+        try:
+            return normalize_boundary_geojson(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc))
 
     class Meta:
         model = School

@@ -22,4 +22,7 @@ export const QUERY_KEYS = {
   SALARY_GRADES: 'salary-grades',
   DASHBOARD_OPERATIONS: 'dashboard_operations',
   DASHBOARD_INSIGHT: 'dashboard_insight',
+  LOCATION_ME: 'location-me',
+  LOCATION_MONITOR: 'location-monitor',
+  LOCATION_EVENTS: 'location-events',
 };

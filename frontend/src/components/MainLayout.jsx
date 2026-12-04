@@ -4,6 +4,7 @@ import SidebarContent from './SidebarContent';
 import Navbar from './Navbar';
 import MobileBottomNav from './MobileBottomNav';
 import AccessibleDialog from './common/AccessibleDialog';
+import LocationTrackerBar from '../features/location/components/LocationTrackerBar';
 
 /**
  * MainLayout Component
@@ -62,6 +63,7 @@ const MainLayout = () => {
           isCollapsed={isCollapsed} 
           isDrawerOpen={isDrawerOpen}
         />
+        <LocationTrackerBar />
 
         <main id="main-content" tabIndex={-1} className="flex-1 overflow-x-hidden overflow-y-auto pb-24 lg:pb-0">
 

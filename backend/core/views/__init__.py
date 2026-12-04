@@ -9,6 +9,7 @@ from .analytics import dashboard_stats
 from .auth import MyTokenObtainPairView
 from .audit import AuditLogViewSet
 from .pds import PDSExtractionView
+from .location import FacilityLocationViewSet
 
 __all__ = [
     'SchoolViewSet',
@@ -25,4 +26,5 @@ __all__ = [
     'MyTokenObtainPairView',
     'AuditLogViewSet',
     'PDSExtractionView',
+    'FacilityLocationViewSet',
 ]

@@ -1,0 +1,57 @@
+{
+  "type": "FeatureCollection",
+  "generator": "overpass-turbo",
+  "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
+  "timestamp": "2026-12-04T10:34:33Z",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "way/761601722",
+      "properties": {
+        "@id": "way/761601722",
+        "addr:city": "Lucena",
+        "addr:province": "Quezon",
+        "addr:street": "Cotta Road",
+        "addr:village": "Cotta",
+        "amenity": "school",
+        "isced:level": "1",
+        "name": "Lucena South I Elementary School",
+        "operator": "Lucena South District Lucena City Schools Division, DepEd",
+        "operator:type": "public",
+        "population:pupils:2012": "1490",
+        "population:pupils:2015": "1726",
+        "ref": "109731",
+        "source": "Department of Education, Philippines",
+        "source:date": "2012",
+        "start_date": "1949"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              121.6073146,
+              13.9182283
+            ],
+            [
+              121.6081649,
+              13.9178117
+            ],
+            [
+              121.6084767,
+              13.9183467
+            ],
+            [
+              121.6076043,
+              13.9187223
+            ],
+            [
+              121.6073146,
+              13.9182283
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

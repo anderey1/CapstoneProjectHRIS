@@ -4,7 +4,8 @@ from .services.performance import compute_rpms_score
 from .models import (
     User, Employee, School, Attendance, LeaveRequest, 
     ProvidentLoan, LoanPayment, LoanDocument, Payroll, 
-    PerformanceReview, Applicant, ApplicantDocument, AuditLog
+    PerformanceReview, Applicant, ApplicantDocument, AuditLog,
+    EmployeeLocationStatus, EmployeeLocationEvent
 )
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
@@ -25,8 +26,8 @@ class EmployeeAdmin(admin.ModelAdmin):
 
 @admin.register(School)
 class SchoolAdmin(admin.ModelAdmin):
-    list_display = ('name', 'latitude', 'longitude')
-    fields = ('name', 'latitude', 'longitude')
+    list_display = ('name', 'latitude', 'longitude', 'radius_meters')
+    fields = ('name', 'latitude', 'longitude', 'radius_meters', 'boundary_geojson')
     search_fields = ('name',)
 
     def has_add_permission(self, request):
@@ -105,3 +106,17 @@ class AuditLogAdmin(admin.ModelAdmin):
     list_filter = ('timestamp', 'user')
     search_fields = ('action', 'user__username')
     readonly_fields = ('timestamp', 'user', 'action')
+
+
+@admin.register(EmployeeLocationStatus)
+class EmployeeLocationStatusAdmin(admin.ModelAdmin):
+    list_display = ('employee', 'status', 'is_flagged', 'detected_school', 'match_method', 'last_ping_at')
+    list_filter = ('status', 'is_flagged', 'match_method', 'detected_school')
+    search_fields = ('employee__first_name', 'employee__last_name')
+
+
+@admin.register(EmployeeLocationEvent)
+class EmployeeLocationEventAdmin(admin.ModelAdmin):
+    list_display = ('employee', 'status', 'previous_status', 'detected_school', 'is_flagged', 'recorded_at')
+    list_filter = ('status', 'is_flagged', 'detected_school')
+    search_fields = ('employee__first_name', 'employee__last_name')

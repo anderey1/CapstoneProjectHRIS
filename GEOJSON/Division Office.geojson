@@ -1,0 +1,43 @@
+{
+  "type": "FeatureCollection",
+  "generator": "overpass-turbo",
+  "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
+  "timestamp": "2026-12-04T10:43:47Z",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "way/32000124",
+      "properties": {
+        "@id": "way/32000124",
+        "building": "school"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              121.6049341,
+              13.9345935
+            ],
+            [
+              121.6049317,
+              13.9343694
+            ],
+            [
+              121.6050542,
+              13.9343681
+            ],
+            [
+              121.6050567,
+              13.9345922
+            ],
+            [
+              121.6049341,
+              13.9345935
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -102,7 +102,16 @@ export default function Schools() {
                           <span className="hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-500">
                             <School size={18} strokeWidth={1.6} aria-hidden="true" />
                           </span>
-                          <span>{school.name}</span>
+                          <div className="min-w-0">
+                            <span className="block">{school.name}</span>
+                            <span className={`mt-0.5 inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                              school.has_polygon
+                                ? 'border-blue-200 bg-blue-50 text-primary'
+                                : 'border-slate-200 bg-slate-50 text-slate-500'
+                            }`}>
+                              {school.has_polygon ? 'GeoJSON polygon' : 'No polygon yet'}
+                            </span>
+                          </div>
                         </div>
                       </th>
                       <td className="w-32 px-4 py-3 text-right">

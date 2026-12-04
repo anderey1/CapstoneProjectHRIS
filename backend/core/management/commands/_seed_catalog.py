@@ -24,55 +24,87 @@ SALARY_GRADES = [
     (26, Decimal("124792.00"), "Schools Division Superintendent"),
 ]
 
+# GeoJSON polygon boundaries for DepEd Lucena City offices/schools (from GEOJSON/*.geojson)
+SDO_BOUNDARY_GEOJSON = {
+    "type": "Polygon",
+    "coordinates": [[[121.6049341, 13.9345935], [121.6049317, 13.9343694], [121.6050542, 13.9343681], [121.6050567, 13.9345922], [121.6049341, 13.9345935]]],
+}
+LCNHS_BOUNDARY_GEOJSON = {
+    "type": "Polygon",
+    "coordinates": [[[121.6279557, 13.9467396], [121.6282774, 13.9468346], [121.6279489, 13.9477691], [121.6271844, 13.9474073], [121.6274886, 13.9466027], [121.6273599, 13.946479], [121.6272209, 13.9463338], [121.6274498, 13.9460389], [121.6280507, 13.9462191], [121.6279874, 13.9466321], [121.6279557, 13.9467396]]],
+}
+GGNHS_BOUNDARY_GEOJSON = {
+    "type": "Polygon",
+    "coordinates": [[[121.6083475, 13.9600469], [121.6086512, 13.9591385], [121.6090109, 13.9593693], [121.6090042, 13.9601398], [121.6089515, 13.960125], [121.6088425, 13.9602239], [121.6083475, 13.9600469]]],
+}
+WEST1_BOUNDARY_GEOJSON = {
+    "type": "Polygon",
+    "coordinates": [[[121.6056263, 13.9354598], [121.6049343, 13.935466], [121.6049235, 13.9343418], [121.6056873, 13.9343349], [121.6056981, 13.9354591], [121.6056263, 13.9354598]]],
+}
+SOUTH1_BOUNDARY_GEOJSON = {
+    "type": "Polygon",
+    "coordinates": [[[121.6073146, 13.9182283], [121.6081649, 13.9178117], [121.6084767, 13.9183467], [121.6076043, 13.9187223], [121.6073146, 13.9182283]]],
+}
+EAST1_BOUNDARY_GEOJSON = {
+    "type": "Polygon",
+    "coordinates": [[[121.6175634, 13.9338095], [121.6176787, 13.9331248], [121.6179389, 13.9331534], [121.6185209, 13.9330259], [121.6186631, 13.9333174], [121.6183734, 13.9335908], [121.6183627, 13.9338563], [121.6181186, 13.9338719], [121.6179898, 13.9339891], [121.6175634, 13.9338095]]],
+}
+
 # Verified OpenStreetMap building coordinates in Lucena City, Quezon (4301)
 SCHOOLS = [
     {
         "key": "sdo",
         "tag": "SDO",
         "name": "Schools Division Office - Lucena City",
-        "latitude": Decimal("13.934531"),
-        "longitude": Decimal("121.605024"),
+        "latitude": Decimal("13.934481"),
+        "longitude": Decimal("121.604994"),
         "radius_meters": 200,
+        "boundary_geojson": SDO_BOUNDARY_GEOJSON,
     },
     {
         "key": "lcnhs",
         "tag": "LCNHS",
         "name": "Lucena City National High School",
-        "latitude": Decimal("13.947121"),
-        "longitude": Decimal("121.627735"),
+        "latitude": Decimal("13.946904"),
+        "longitude": Decimal("121.627731"),
         "radius_meters": 200,
+        "boundary_geojson": LCNHS_BOUNDARY_GEOJSON,
     },
     {
         "key": "ggnhs",
         "tag": "GGNHS",
         "name": "Gulang-Gulang National High School",
-        "latitude": Decimal("13.943469"),
-        "longitude": Decimal("121.608238"),
+        "latitude": Decimal("13.959681"),
+        "longitude": Decimal("121.608679"),
         "radius_meters": 200,
+        "boundary_geojson": GGNHS_BOUNDARY_GEOJSON,
     },
     {
         "key": "west1",
         "tag": "LWES1",
         "name": "Lucena West I Elementary School",
-        "latitude": Decimal("13.934901"),
+        "latitude": Decimal("13.934900"),
         "longitude": Decimal("121.605311"),
         "radius_meters": 150,
+        "boundary_geojson": WEST1_BOUNDARY_GEOJSON,
     },
     {
         "key": "south1",
         "tag": "LSES1",
         "name": "Lucena South I Elementary School",
-        "latitude": Decimal("13.918288"),
+        "latitude": Decimal("13.918267"),
         "longitude": Decimal("121.607896"),
         "radius_meters": 150,
+        "boundary_geojson": SOUTH1_BOUNDARY_GEOJSON,
     },
     {
         "key": "east1",
         "tag": "LEES1",
         "name": "Lucena East I Elementary School",
-        "latitude": Decimal("13.933454"),
-        "longitude": Decimal("121.618071"),
+        "latitude": Decimal("13.933508"),
+        "longitude": Decimal("121.618113"),
         "radius_meters": 150,
+        "boundary_geojson": EAST1_BOUNDARY_GEOJSON,
     },
 ]
 

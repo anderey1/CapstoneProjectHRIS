@@ -1,0 +1,86 @@
+{
+  "type": "FeatureCollection",
+  "generator": "overpass-turbo",
+  "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
+  "timestamp": "2026-12-04T11:19:21Z",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "way/756146198",
+      "properties": {
+        "@id": "way/756146198",
+        "addr:city": "Lucena",
+        "addr:place": "Ibabang Dupay",
+        "addr:postcode": "4301",
+        "addr:province": "Quezon",
+        "amenity": "school",
+        "isced:level": "2-3",
+        "name": "Lucena City National High School",
+        "name:en": "Lucena City National High School",
+        "name:tl": "Pambansang Mataas na Paaralan ng Lungsod ng Lucena",
+        "old_name": "Ibabang Dupay National High School",
+        "operator": "Lucena North District",
+        "operator:type": "government",
+        "operator:wikidata": "Q130261565",
+        "population:pupils:2012": "3508",
+        "population:pupils:2015": "3508",
+        "ref": "301501",
+        "source": "Department of Education, Philippines",
+        "source:date": "2012",
+        "specialized_education": "special_needs",
+        "start_date": "1993"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              121.6279557,
+              13.9467396
+            ],
+            [
+              121.6282774,
+              13.9468346
+            ],
+            [
+              121.6279489,
+              13.9477691
+            ],
+            [
+              121.6271844,
+              13.9474073
+            ],
+            [
+              121.6274886,
+              13.9466027
+            ],
+            [
+              121.6273599,
+              13.946479
+            ],
+            [
+              121.6272209,
+              13.9463338
+            ],
+            [
+              121.6274498,
+              13.9460389
+            ],
+            [
+              121.6280507,
+              13.9462191
+            ],
+            [
+              121.6279874,
+              13.9466321
+            ],
+            [
+              121.6279557,
+              13.9467396
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

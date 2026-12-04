@@ -6,6 +6,13 @@ from .payroll import PayrollSerializer
 from .recruitment import ApplicantSerializer
 from .performance import PerformanceReviewSerializer
 from .audit import AuditLogSerializer
+from .location import (
+    LocationPingInputSerializer,
+    SchoolMapSerializer,
+    EmployeeLocationStatusSerializer,
+    EmployeeLocationEventSerializer,
+    serialize_monitor_employee,
+)
 
 __all__ = [
     'UserSerializer',
@@ -24,5 +31,10 @@ __all__ = [
     'ApplicantSerializer',
     'PerformanceReviewSerializer',
     'AuditLogSerializer',
+    'LocationPingInputSerializer',
+    'SchoolMapSerializer',
+    'EmployeeLocationStatusSerializer',
+    'EmployeeLocationEventSerializer',
+    'serialize_monitor_employee',
 ]
 

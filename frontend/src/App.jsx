@@ -26,6 +26,7 @@ import StaffDTRManagement from './pages/admin/StaffDTRManagement';
 import DTR from './pages/shared/DTR';
 import Profile from './pages/shared/Profile';
 import AuditLogs from './pages/admin/AuditLogs';
+import FacilityMap from './pages/admin/FacilityMap';
 
 import { ROLE_GROUPS } from './utils/rbac';
 
@@ -33,6 +34,7 @@ import { ROLE_GROUPS } from './utils/rbac';
 const MANAGEMENT_ROLES = ROLE_GROUPS.MANAGEMENT;
 const OPERATIONS_ROLES = ROLE_GROUPS.OPERATIONS;
 const DIRECTORY_ROLES = [...MANAGEMENT_ROLES, 'PRINCIPAL'];
+const FACILITY_MAP_ROLES = [...OPERATIONS_ROLES, 'PRINCIPAL'];
 
 /**
  * App Component
@@ -71,6 +73,10 @@ function App() {
             <Route path="employees" element={<Employees />} />
             <Route path="attendance-management" element={<AttendanceManagement />} />
             <Route path="staff-dtr" element={<StaffDTRManagement />} />
+          </Route>
+
+          <Route element={<ProtectedRoute roles={FACILITY_MAP_ROLES} />}>
+            <Route path="facility-map" element={<FacilityMap />} />
           </Route>
 
           <Route element={<ProtectedRoute superuserOnly />}>

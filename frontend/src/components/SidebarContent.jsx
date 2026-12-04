@@ -15,6 +15,7 @@ import {
   ChevronRight,
   ChevronLeft,
   School,
+  MapPin,
   X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -50,6 +51,7 @@ const SidebarContent = ({ closeDrawer, isCollapsed, toggleCollapse }) => {
         { to: '/employees', icon: <Users className="w-4 h-4" />, label: role === 'PRINCIPAL' ? 'School Teachers' : 'Personnel Directory', roles: ['HR', 'SUPERINTENDENT', 'ACCOUNTANT', 'PRINCIPAL'], includeSuperuser: true },
         { to: '/recruitment', icon: <KanbanSquare className="w-4 h-4" />, label: 'Applicant Board (MSP)', roles: ['HR', 'SUPERINTENDENT'] },
         { to: '/attendance-management', icon: <CalendarCheck className="w-4 h-4" />, label: role === 'PRINCIPAL' ? 'School Attendance' : 'Attendance Monitor', roles: ['HR', 'SUPERINTENDENT', 'ACCOUNTANT', 'PRINCIPAL'], includeSuperuser: true },
+        { to: '/facility-map', icon: <MapPin className="w-4 h-4" />, label: role === 'PRINCIPAL' ? 'School Facility Map' : 'Facility Map', roles: ['HR', 'SUPERINTENDENT', 'PRINCIPAL'], includeSuperuser: true },
         { to: '/staff-dtr', icon: <FileText className="w-4 h-4" />, label: role === 'PRINCIPAL' ? 'School Staff DTR' : 'Staff Form 48 (DTR)', roles: ['HR', 'SUPERINTENDENT', 'ACCOUNTANT', 'PRINCIPAL'], includeSuperuser: true },
         { to: '/leave-management', icon: <Clock className="w-4 h-4" />, label: 'Leave Approvals (Form 6)', roles: ['HR', 'SUPERINTENDENT'] },
         { to: '/my-leaves?tab=approvals', icon: <Clock className="w-4 h-4" />, label: 'Teacher Leave Approvals', roles: ['PRINCIPAL'] },

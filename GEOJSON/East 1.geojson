@@ -1,0 +1,77 @@
+{
+  "type": "FeatureCollection",
+  "generator": "overpass-turbo",
+  "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
+  "timestamp": "2026-12-04T10:41:43Z",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "way/1441972019",
+      "properties": {
+        "@id": "way/1441972019",
+        "addr:city": "Lucena",
+        "addr:province": "Quezon",
+        "addr:quarter": "Market View",
+        "addr:street": "Lansones Street",
+        "amenity": "school",
+        "isced:level": "1",
+        "name": "Lucena East I Elementary School",
+        "operator": "Lucena East District Lucena City Schools Division, DepEd",
+        "operator:type": "public",
+        "population:pupils:2012": "1936",
+        "population:pupils:2015": "2262",
+        "ref": "109707",
+        "source": "Department of Education, Philippines",
+        "source:date": "2012",
+        "start_date": "1964"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              121.6175634,
+              13.9338095
+            ],
+            [
+              121.6176787,
+              13.9331248
+            ],
+            [
+              121.6179389,
+              13.9331534
+            ],
+            [
+              121.6185209,
+              13.9330259
+            ],
+            [
+              121.6186631,
+              13.9333174
+            ],
+            [
+              121.6183734,
+              13.9335908
+            ],
+            [
+              121.6183627,
+              13.9338563
+            ],
+            [
+              121.6181186,
+              13.9338719
+            ],
+            [
+              121.6179898,
+              13.9339891
+            ],
+            [
+              121.6175634,
+              13.9338095
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -9,6 +9,7 @@ from .audit import AuditLog
 from .notification import Notification, NotificationTaskDismissal
 from .pds import PDSUpload
 from .pds_details import FamilyMember, Education, Eligibility, WorkExperience
+from .location import LocationStatus, MatchMethod, EmployeeLocationStatus, EmployeeLocationEvent
 
 __all__ = [
     'Role',
@@ -38,5 +39,9 @@ __all__ = [
     'Education',
     'Eligibility',
     'WorkExperience',
+    'LocationStatus',
+    'MatchMethod',
+    'EmployeeLocationStatus',
+    'EmployeeLocationEvent',
 ]
 

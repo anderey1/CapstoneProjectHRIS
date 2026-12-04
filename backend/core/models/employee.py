@@ -61,6 +61,7 @@ class School(models.Model):
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     radius_meters = models.IntegerField(default=100) # Geofencing radius
+    boundary_geojson = models.JSONField(null=True, blank=True)
 
     def __str__(self):
         return self.name

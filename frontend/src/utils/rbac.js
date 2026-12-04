@@ -89,6 +89,9 @@ export const PERMISSIONS = {
   // Recruitment & Applicants
   MANAGE_RECRUITMENT: [ROLES.HR, ROLES.SUPERINTENDENT],
 
+  // Facility Geofencing / Location Monitor
+  VIEW_FACILITY_MAP: [ROLES.HR, ROLES.SUPERINTENDENT, ROLES.PRINCIPAL],
+
   // PDS Extraction
   EXTRACT_PDS: [ROLES.HR],
 };

@@ -7,7 +7,7 @@ from .views import (
     AttendanceViewSet, LoanViewSet, EmployeeViewSet, EmployeeDocumentViewSet,
     LeaveViewSet, PayrollViewSet, PerformanceReviewViewSet,
     ApplicantViewSet, AuditLogViewSet, SchoolViewSet, SalaryGradeViewSet,
-    PDSExtractionView,
+    PDSExtractionView, FacilityLocationViewSet,
     dashboard_stats,
 )
 
@@ -24,6 +24,7 @@ router.register(r'audit-logs', AuditLogViewSet)
 router.register(r'schools', SchoolViewSet)
 router.register(r'salary-grades', SalaryGradeViewSet)
 router.register(r'notifications', NotificationViewSet, basename='notification')
+router.register(r'locations', FacilityLocationViewSet, basename='location')
 
 
 urlpatterns = [

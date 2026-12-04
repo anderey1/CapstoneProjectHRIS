@@ -34,7 +34,11 @@ from core.models import (
     Education,
     Eligibility,
     Employee,
+    EmployeeLocationEvent,
+    EmployeeLocationStatus,
     FamilyMember,
+    LocationStatus,
+    MatchMethod,
     Notification,
     Role,
     SalaryGrade,
@@ -165,6 +169,7 @@ class Command(WorkflowSeedMixin, BaseCommand):
             self._seed_recruitment()
             self._seed_performance()
             self._seed_documents()
+            self._seed_locations()
         self._print_summary()
 
     def _log(self, message):
@@ -268,6 +273,7 @@ class Command(WorkflowSeedMixin, BaseCommand):
             self.schools[spec["key"]] = School.objects.create(
                 name=spec["name"], latitude=spec["latitude"], longitude=spec["longitude"],
                 radius_meters=spec["radius_meters"],
+                boundary_geojson=spec.get("boundary_geojson"),
             )
         self.school_tags = {spec["key"]: spec["tag"] for spec in SCHOOLS}
 
@@ -615,6 +621,88 @@ class Command(WorkflowSeedMixin, BaseCommand):
     @staticmethod
     def _blank():
         return {"am_in": None, "am_out": None, "pm_in": None, "pm_out": None}
+
+    # ------------------------------------------------------------ locations
+    def _seed_locations(self):
+        self._log("Facility geofence statuses and movement events")
+        west1 = self.schools.get("west1")
+
+        # (username, status, is_flagged, match_method, lat, lng, detected_school, error_code, minutes_ago, prior_events)
+        samples = [
+            (
+                "principal_west1", LocationStatus.IN_FACILITY, False, MatchMethod.POLYGON,
+                Decimal("13.934920"), Decimal("121.605280"), west1, "", 2,
+                [(LocationStatus.IN_FACILITY, False, MatchMethod.POLYGON, Decimal("13.934910"), Decimal("121.605290"), west1, "", 180)],
+            ),
+            (
+                "juandelacruz", LocationStatus.IN_FACILITY, False, MatchMethod.POLYGON,
+                Decimal("13.935180"), Decimal("121.605420"), west1, "", 1,
+                [(LocationStatus.IN_FACILITY, False, MatchMethod.POLYGON, Decimal("13.935150"), Decimal("121.605400"), west1, "", 170)],
+            ),
+            (
+                "irene.manalo", LocationStatus.IN_FACILITY, False, MatchMethod.POLYGON,
+                Decimal("13.934650"), Decimal("121.605150"), west1, "", 3,
+                [(LocationStatus.IN_FACILITY, False, MatchMethod.POLYGON, Decimal("13.934650"), Decimal("121.605150"), west1, "", 165)],
+            ),
+            (
+                "camille.enriquez", LocationStatus.OUTSIDE_FACILITY, True, MatchMethod.NONE,
+                Decimal("13.935850"), Decimal("121.605300"), None, "", 4,
+                [
+                    (LocationStatus.IN_FACILITY, False, MatchMethod.POLYGON, Decimal("13.934700"), Decimal("121.605350"), west1, "", 160),
+                    (LocationStatus.OUTSIDE_FACILITY, True, MatchMethod.NONE, Decimal("13.935850"), Decimal("121.605300"), None, "", 30),
+                ],
+            ),
+            (
+                "grace.villanueva", LocationStatus.LOCATION_OFF, True, MatchMethod.NONE,
+                None, None, None, "permission_denied", 2,
+                [(LocationStatus.LOCATION_OFF, True, MatchMethod.NONE, None, None, None, "permission_denied", 90)],
+            ),
+            # Visiting employee from another school detected inside Lucena West I's GeoJSON polygon
+            (
+                "maria.santos", LocationStatus.OTHER_SCHOOL, True, MatchMethod.POLYGON,
+                Decimal("13.934810"), Decimal("121.605490"), west1, "", 2,
+                [(LocationStatus.OTHER_SCHOOL, True, MatchMethod.POLYGON, Decimal("13.934810"), Decimal("121.605490"), west1, "", 40)],
+            ),
+        ]
+
+        for username, status, is_flagged, method, lat, lng, detected, err, mins_ago, events in samples:
+            emp = self.employees.get(username)
+            if not emp:
+                continue
+            ping_at = self.now - timedelta(minutes=mins_ago)
+            last_transition = self.now - timedelta(minutes=events[-1][7]) if events else ping_at
+            EmployeeLocationStatus.objects.update_or_create(
+                employee=emp,
+                defaults={
+                    "status": status,
+                    "is_flagged": is_flagged,
+                    "match_method": method,
+                    "latitude": lat,
+                    "longitude": lng,
+                    "accuracy_meters": 12.0 if lat is not None else None,
+                    "detected_school": detected,
+                    "location_error": err,
+                    "last_ping_at": ping_at,
+                    "status_since": last_transition,
+                },
+            )
+            prev_status = ""
+            for ev_status, ev_flag, ev_method, ev_lat, ev_lng, ev_det, ev_err, ev_mins_ago in events:
+                EmployeeLocationEvent.objects.create(
+                    employee=emp,
+                    status=ev_status,
+                    previous_status=prev_status,
+                    is_flagged=ev_flag,
+                    match_method=ev_method,
+                    latitude=ev_lat,
+                    longitude=ev_lng,
+                    accuracy_meters=12.0 if ev_lat is not None else None,
+                    assigned_school=emp.school,
+                    detected_school=ev_det,
+                    location_error=ev_err,
+                    recorded_at=self.now - timedelta(minutes=ev_mins_ago),
+                )
+                prev_status = ev_status
 
     # ---------------------------------------------------------------- summary
     def _print_summary(self):

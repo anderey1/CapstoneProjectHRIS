@@ -150,3 +150,48 @@ def test_employee_manager_create_with_user_supports_inactive():
     assert emp.user.username == "inactive_user"
     assert emp.first_name == "Inactive"
 
+
+@pytest.mark.django_db
+def test_deleted_employee_frees_email_and_username_for_reuse(hr_user):
+    from rest_framework.test import APIClient
+
+    emp = Employee.objects.create_with_user(
+        user_data={
+            "username": "reusable_user",
+            "email": "reusable@deped.gov.ph",
+            "password": "SecurePassword123!",
+            "role": "TEACHING",
+            "is_active": True,
+        },
+        employee_data={
+            "first_name": "Reusable",
+            "last_name": "Teacher",
+            "department": "Instructional",
+            "position": "Teacher I",
+            "email": "reusable@deped.gov.ph",
+        },
+    )
+
+    hr_client = APIClient()
+    hr_client.force_authenticate(user=hr_user)
+    del_res = hr_client.delete(f"/api/employees/{emp.pk}/")
+    assert del_res.status_code == 204
+    assert not User.objects.filter(username="reusable_user").exists()
+
+    public_client = APIClient()
+    re_res = public_client.post(
+        "/api/employees/register-existing/",
+        {
+            "first_name": "Reusable",
+            "last_name": "Teacher",
+            "department": "Instructional",
+            "position": "Teacher I",
+            "role": "TEACHING",
+            "username": "reusable_user",
+            "email": "reusable@deped.gov.ph",
+            "password": "SecurePassword123!",
+        },
+        format="json",
+    )
+    assert re_res.status_code == 201
+

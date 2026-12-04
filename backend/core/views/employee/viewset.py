@@ -4,7 +4,8 @@ from rest_framework import viewsets, status
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, ProtectedError, Q
+from rest_framework.exceptions import ValidationError
 from ...models import Employee, Role, AuditLog
 from ...serializers import EmployeeSerializer
 from ...permissions import IsHROrSuperintendent
@@ -81,8 +82,19 @@ class EmployeeViewSet(
         AuditLog.objects.create(user=self.request.user, action=f"Updated Employee: {instance}")
 
     def perform_destroy(self, instance):
-        AuditLog.objects.create(user=self.request.user, action=f"Deleted Employee: {instance}")
-        instance.delete()
+        with transaction.atomic():
+            AuditLog.objects.create(user=self.request.user, action=f"Deleted Employee: {instance}")
+            linked_user = instance.user
+            if linked_user and not linked_user.is_superuser:
+                try:
+                    # Deleting User cascades to Employee and its records so email/username can be reused.
+                    linked_user.delete()
+                except ProtectedError:
+                    raise ValidationError({
+                        'detail': 'Cannot delete this employee because their user account has protected historical records.'
+                    }) from None
+            else:
+                instance.delete()
 
     @action(detail=False, methods=['get'], url_path='leave-staff')
     def leave_staff(self, request):

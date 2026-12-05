@@ -281,10 +281,68 @@ aside.bg-deped-navy :focus-visible {
   }
 }
 
+.facility-pin-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  white-space: nowrap;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.92);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease, transform 120ms ease;
+  z-index: 30;
+}
+
+.facility-avatar-pin:hover .facility-pin-tooltip,
+.facility-avatar-pin:focus-visible .facility-pin-tooltip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
 .facility-school-tag {
   background: transparent;
   border: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 140ms ease;
+}
+
+.facility-school-tag:hover {
+  transform: translateY(-1px) scale(1.03);
+}
+
+.facility-distance-pill {
   pointer-events: none;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28);
+}
+
+.facility-event-pin {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #0038a8;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 3px rgba(0, 56, 168, 0.25), 0 4px 10px rgba(15, 23, 42, 0.35);
 }
 
 .facility-map-modern .maplibregl-ctrl-attrib {

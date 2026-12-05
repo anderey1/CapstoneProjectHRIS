@@ -25,4 +25,5 @@ export const QUERY_KEYS = {
   LOCATION_ME: 'location-me',
   LOCATION_MONITOR: 'location-monitor',
   LOCATION_EVENTS: 'location-events',
+  LOCATION_REVERSE_GEOCODE: 'location-reverse-geocode',
 };

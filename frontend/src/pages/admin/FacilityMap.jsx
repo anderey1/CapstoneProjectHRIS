@@ -32,11 +32,14 @@ export default function FacilityMap() {
 
   const [schoolFilter, setSchoolFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [liveOnly, setLiveOnly] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [inspectorTab, setInspectorTab] = useState('roster');
   const [eventDate, setEventDate] = useState('');
   const [eventPage, setEventPage] = useState(1);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(null);
+  const [selectedSchoolId, setSelectedSchoolId] = useState(null);
+  const [selectedEvent, setSelectedEvent] = useState(null);
   const [focusTarget, setFocusTarget] = useState(null);
   const focusSeqRef = useRef(0);
 
@@ -55,6 +58,14 @@ export default function FacilityMap() {
 
   const schools = useMemo(() => monitorQuery.data?.schools || [], [monitorQuery.data]);
   const employees = useMemo(() => monitorQuery.data?.employees || [], [monitorQuery.data]);
+  const liveCount = useMemo(
+    () => employees.filter((e) => e.location?.signal_state === 'live').length,
+    [employees],
+  );
+  const visibleEmployees = useMemo(
+    () => (liveOnly ? employees.filter((e) => e.location?.signal_state === 'live') : employees),
+    [employees, liveOnly],
+  );
   const summary = monitorQuery.data?.summary || {
     total: 0,
     in_facility: 0,
@@ -66,8 +77,13 @@ export default function FacilityMap() {
   };
 
   const selectedEmployee = useMemo(
-    () => employees.find((e) => e.id === selectedEmployeeId) || null,
-    [employees, selectedEmployeeId],
+    () => visibleEmployees.find((e) => e.id === selectedEmployeeId) || null,
+    [visibleEmployees, selectedEmployeeId],
+  );
+
+  const selectedSchool = useMemo(
+    () => schools.find((s) => s.id === selectedSchoolId) || null,
+    [schools, selectedSchoolId],
   );
 
   const primaryPolygonSchool = useMemo(
@@ -82,7 +98,7 @@ export default function FacilityMap() {
   const eventsData = eventsQuery.data;
   const eventRows = eventsData?.results || [];
   const totalEventPages = Math.max(1, Math.ceil((eventsData?.count || 0) / 20));
-  const hasActiveFilters = Boolean(schoolFilter || statusFilter || searchTerm);
+  const hasActiveFilters = Boolean(schoolFilter || statusFilter || searchTerm || liveOnly);
 
   function nextFocus(payload) {
     focusSeqRef.current += 1;
@@ -111,8 +127,16 @@ export default function FacilityMap() {
     }
   }
 
+  function clearAllSelections() {
+    setSelectedEmployeeId(null);
+    setSelectedSchoolId(null);
+    setSelectedEvent(null);
+  }
+
   function handleLocateEmployee(emp) {
     setSelectedEmployeeId(emp.id);
+    setSelectedSchoolId(null);
+    setSelectedEvent(null);
     if (emp.location?.latitude != null && emp.location?.longitude != null) {
       nextFocus({
         type: 'point',
@@ -123,6 +147,26 @@ export default function FacilityMap() {
     }
     const assigned = schools.find((s) => s.id === emp.school);
     if (assigned) focusSchool(assigned);
+  }
+
+  function handleSelectSchool(school) {
+    if (!school) return;
+    setSelectedSchoolId(school.id);
+    setSelectedEmployeeId(null);
+    setSelectedEvent(null);
+    focusSchool(school);
+  }
+
+  function handleLocateEvent(ev) {
+    if (!ev || ev.latitude == null || ev.longitude == null) return;
+    setSelectedEvent(ev);
+    setSelectedEmployeeId(null);
+    setSelectedSchoolId(null);
+    nextFocus({
+      type: 'point',
+      coords: [Number(ev.latitude), Number(ev.longitude)],
+      zoom: 18,
+    });
   }
 
   function handleSchoolChange(value) {
@@ -137,6 +181,7 @@ export default function FacilityMap() {
   function resetFilters() {
     setSchoolFilter('');
     setStatusFilter('');
+    setLiveOnly(false);
     setSearchTerm('');
     setEventPage(1);
   }
@@ -173,9 +218,9 @@ export default function FacilityMap() {
   ];
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-3 p-3 md:p-5">
+    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 p-3 md:p-4 lg:h-full lg:flex-1 lg:min-h-0 lg:overflow-hidden">
       {/* Compact Modern Command Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white px-4 py-3 shadow-xs">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white px-4 py-2.5 shadow-xs">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-white shadow-xs">
             <MapIcon size={18} aria-hidden="true" />
@@ -215,6 +260,23 @@ export default function FacilityMap() {
               </button>
             );
           })}
+          <button
+            type="button"
+            aria-pressed={liveOnly}
+            onClick={() => setLiveOnly((prev) => !prev)}
+            className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
+              liveOnly
+                ? 'border-emerald-600 bg-emerald-600 text-white'
+                : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${liveOnly ? 'bg-white' : 'bg-emerald-500 animate-pulse'}`}
+              aria-hidden="true"
+            />
+            <span>Live only</span>
+            <span className="font-bold tabular-nums">{monitorQuery.isPending ? '—' : liveCount}</span>
+          </button>
         </div>
 
         {/* Right Controls: School Selector + Focus + Refresh */}
@@ -259,10 +321,10 @@ export default function FacilityMap() {
       {/* Seamless Full-Canvas Split Shell: Edge-to-Edge Map + Docked Right Inspector */}
       <section
         aria-label="Facility map and personnel inspector"
-        className="flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-sm lg:h-[calc(100dvh-185px)] lg:min-h-[580px] lg:flex-row"
+        className="flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-sm lg:flex-1 lg:min-h-0 lg:flex-row"
       >
         {/* Left: Full-Bleed Map Canvas */}
-        <div className="relative flex-1 min-w-0">
+        <div className="relative flex-1 min-w-0 min-h-0">
           {monitorQuery.isError ? (
             <div role="alert" className="flex h-[440px] flex-col items-center justify-center gap-3 bg-red-50/50 p-6 text-center text-sm text-red-900 lg:h-full">
               <AlertTriangle size={24} className="text-error" aria-hidden="true" />
@@ -277,11 +339,25 @@ export default function FacilityMap() {
           ) : (
             <FacilityMapCanvas
               schools={schools}
-              employees={employees}
+              employees={visibleEmployees}
+              allEmployees={employees}
               selectedEmployee={selectedEmployee}
+              selectedSchool={selectedSchool}
+              selectedEvent={selectedEvent}
               focusTarget={focusTarget}
-              onSelectEmployee={(emp) => setSelectedEmployeeId(emp.id)}
-              onClearSelection={() => setSelectedEmployeeId(null)}
+              isPrincipal={isPrincipal}
+              onSelectEmployee={(emp) => {
+                setSelectedEmployeeId(emp.id);
+                setSelectedSchoolId(null);
+                setSelectedEvent(null);
+              }}
+              onSelectSchool={handleSelectSchool}
+              onFilterToSchool={(id) => {
+                handleSchoolChange(String(id));
+                setInspectorTab('roster');
+              }}
+              onFocusSchool={focusSchool}
+              onClearSelection={clearAllSelections}
               onFitAll={focusAllSchools}
             />
           )}
@@ -290,7 +366,7 @@ export default function FacilityMap() {
         {/* Right: Docked Inspector (Personnel / Movement History) */}
         <aside
           aria-label="Personnel and movement inspector"
-          className="flex w-full shrink-0 flex-col border-t border-slate-200 bg-white lg:w-[370px] lg:border-l lg:border-t-0"
+          className="flex w-full shrink-0 flex-col border-t border-slate-200 bg-white lg:w-[370px] lg:min-h-0 lg:border-l lg:border-t-0"
         >
           {/* Segmented Tab Switcher */}
           <div className="border-b border-slate-200 p-3 space-y-2.5">
@@ -307,7 +383,7 @@ export default function FacilityMap() {
                 }`}
               >
                 <Users size={13} aria-hidden="true" />
-                Personnel ({employees.length})
+                Personnel ({visibleEmployees.length})
               </button>
               <button
                 type="button"
@@ -396,7 +472,7 @@ export default function FacilityMap() {
                     </div>
                   ))}
                 </div>
-              ) : employees.length === 0 ? (
+              ) : visibleEmployees.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-2 px-4 py-14 text-center text-xs text-slate-500">
                   <Users size={22} className="text-slate-300" aria-hidden="true" />
                   <p className="font-medium text-slate-700">No personnel match this filter</p>
@@ -407,7 +483,7 @@ export default function FacilityMap() {
                   )}
                 </div>
               ) : (
-                employees.map((emp) => {
+                visibleEmployees.map((emp) => {
                   const meta = getLocationStatusMeta(emp.location.status);
                   const isSelected = emp.id === selectedEmployeeId;
                   const hasPin = emp.location?.latitude != null && emp.location?.longitude != null;
@@ -483,8 +559,22 @@ export default function FacilityMap() {
                 ) : (
                   eventRows.map((ev) => {
                     const meta = getLocationStatusMeta(ev.status);
+                    const hasCoords = ev.latitude != null && ev.longitude != null;
+                    const isSelectedEvent = selectedEvent?.id === ev.id;
                     return (
-                      <div key={ev.id} className="px-3.5 py-3 text-xs hover:bg-slate-50/70">
+                      <button
+                        key={ev.id}
+                        type="button"
+                        disabled={!hasCoords}
+                        onClick={() => handleLocateEvent(ev)}
+                        className={`block w-full px-3.5 py-3 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-primary ${
+                          isSelectedEvent
+                            ? 'bg-blue-50/75'
+                            : hasCoords
+                              ? 'cursor-pointer hover:bg-slate-50/90'
+                              : 'cursor-default opacity-80'
+                        }`}
+                      >
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate font-semibold text-slate-900">{ev.employee_name}</span>
                           <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${meta.badgeClass}`}>
@@ -500,15 +590,23 @@ export default function FacilityMap() {
                                 ? formatErrorCode(ev.location_error)
                                 : 'Outside all school polygons'}
                         </p>
-                        <p className="mt-1 text-[10px] tabular-nums text-slate-400">
-                          {new Date(ev.recorded_at).toLocaleString('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: 'numeric',
-                            minute: '2-digit',
-                          })}
-                        </p>
-                      </div>
+                        <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
+                          <span className="tabular-nums">
+                            {new Date(ev.recorded_at).toLocaleString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: 'numeric',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                          {hasCoords && (
+                            <span className="inline-flex items-center gap-0.5 font-semibold text-primary">
+                              <MapPin size={10} aria-hidden="true" />
+                              Locate
+                            </span>
+                          )}
+                        </div>
+                      </button>
                     );
                   })
                 )}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import SidebarContent from './SidebarContent';
 import Navbar from './Navbar';
 import MobileBottomNav from './MobileBottomNav';
@@ -15,6 +15,8 @@ import LocationTrackerBar from '../features/location/components/LocationTrackerB
  * - On desktop (>= lg): Sidebar is permanently visible on the left.
  */
 const MainLayout = () => {
+  const { pathname } = useLocation();
+  const isViewportLocked = pathname === '/facility-map';
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
 
@@ -51,12 +53,12 @@ const MainLayout = () => {
   };
 
   return (
-    <div className="flex min-h-dvh max-w-full">
+    <div className={`flex min-h-dvh max-w-full ${isViewportLocked ? 'lg:h-dvh lg:overflow-hidden' : ''}`}>
 
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded focus:bg-white focus:p-3 focus:text-primary focus:outline-2">Skip to main content</a>
 
       {/* Page Content */}
-      <div className="flex flex-1 flex-col min-h-screen bg-base-200/50 min-w-0 max-w-full overflow-x-clip">
+      <div className={`flex flex-1 flex-col min-h-screen bg-base-200/50 min-w-0 max-w-full overflow-x-clip ${isViewportLocked ? 'lg:h-dvh lg:min-h-0 lg:overflow-hidden' : ''}`}>
         <Navbar 
           toggleDrawer={toggleDrawer} 
           toggleCollapse={toggleCollapse} 
@@ -65,10 +67,14 @@ const MainLayout = () => {
         />
         <LocationTrackerBar />
 
-        <main id="main-content" tabIndex={-1} className="flex-1 overflow-x-hidden overflow-y-auto pb-24 lg:pb-0">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className={`flex-1 overflow-x-hidden pb-24 lg:pb-0 ${isViewportLocked ? 'overflow-y-auto lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden' : 'overflow-y-auto'}`}
+        >
 
           {/* Main content injected here via react-router Outlet */}
-          <div className="container mx-auto">
+          <div className={isViewportLocked ? 'w-full lg:flex lg:flex-1 lg:min-h-0 lg:flex-col' : 'container mx-auto'}>
             <Outlet />
           </div>
         </main>

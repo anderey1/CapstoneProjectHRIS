@@ -129,3 +129,121 @@ export function getGeoJsonCentroid(geometry) {
   const lats = pts.map(p => Number(p[1]));
   return [(Math.min(...lats) + Math.max(...lats)) / 2, (Math.min(...lngs) + Math.max(...lngs)) / 2];
 }
+
+export function formatAccuracyLabel(accuracyMeters) {
+  if (accuracyMeters == null || !Number.isFinite(Number(accuracyMeters))) return '';
+  const meters = Math.round(Number(accuracyMeters));
+  if (meters <= 0) return '';
+  if (meters >= 1000) {
+    return `within ~${(meters / 1000).toFixed(1)} km`;
+  }
+  return `within ~${meters} m`;
+}
+
+export function formatReverseGeocodeAddress(data) {
+  if (!data || typeof data !== 'object') return null;
+  const addr = data.address;
+  if (addr && typeof addr === 'object') {
+    const primary = addr.amenity || addr.building || addr.school || addr.road || addr.pedestrian || addr.neighbourhood;
+    const area = addr.quarter || addr.suburb || addr.village || addr.hamlet || addr.city_district;
+    const city = addr.city || addr.town || addr.municipality;
+    const parts = [];
+    for (const part of [primary, area, city]) {
+      if (part && !parts.some((existing) => existing.toLowerCase() === part.toLowerCase())) {
+        parts.push(part);
+      }
+    }
+    if (parts.length > 0) {
+      return parts.join(', ');
+    }
+  }
+  if (typeof data.display_name === 'string' && data.display_name.trim()) {
+    return data.display_name
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 3)
+      .join(', ');
+  }
+  return null;
+}
+
+export function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2
+    + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function formatDistanceMeters(meters) {
+  if (meters == null || !Number.isFinite(Number(meters))) return '';
+  const m = Math.max(0, Number(meters));
+  if (m >= 1000) return `${(m / 1000).toFixed(1)} km`;
+  return `${Math.round(m)} m`;
+}
+
+export function createCirclePolygon(lng, lat, radiusMeters, steps = 48) {
+  const coords = [];
+  const earthRadius = 6371000;
+  const latRad = (lat * Math.PI) / 180;
+  const lngRad = (lng * Math.PI) / 180;
+  const angularDist = radiusMeters / earthRadius;
+
+  for (let i = 0; i <= steps; i += 1) {
+    const bearing = (i / steps) * 2 * Math.PI;
+    const pLat = Math.asin(
+      Math.sin(latRad) * Math.cos(angularDist)
+      + Math.cos(latRad) * Math.sin(angularDist) * Math.cos(bearing),
+    );
+    const pLng =
+      lngRad
+      + Math.atan2(
+        Math.sin(bearing) * Math.sin(angularDist) * Math.cos(latRad),
+        Math.cos(angularDist) - Math.sin(latRad) * Math.sin(pLat),
+      );
+    coords.push([(pLng * 180) / Math.PI, (pLat * 180) / Math.PI]);
+  }
+
+  return {
+    type: 'Feature',
+    properties: {},
+    geometry: {
+      type: 'Polygon',
+      coordinates: [coords],
+    },
+  };
+}
+
+export function formatNearestSchoolFallback(latitude, longitude, schools = [], detectedSchoolName = null, status = null) {
+  if (detectedSchoolName) {
+    return status === 'in_facility' ? `Inside ${detectedSchoolName}` : `At ${detectedSchoolName}`;
+  }
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  if (Number.isFinite(lat) && Number.isFinite(lng) && Array.isArray(schools) && schools.length > 0) {
+    let nearest = null;
+    let minMeters = Infinity;
+    for (const s of schools) {
+      if (s.latitude == null || s.longitude == null) continue;
+      const dist = calculateDistanceMeters(lat, lng, Number(s.latitude), Number(s.longitude));
+      if (dist < minMeters) {
+        minMeters = dist;
+        nearest = s;
+      }
+    }
+    if (nearest && Number.isFinite(minMeters)) {
+      if (minMeters < 100) return `Near ${nearest.name}`;
+      return `${formatDistanceMeters(minMeters)} from ${nearest.name}`;
+    }
+  }
+  if (Number.isFinite(lat) && Number.isFinite(lng)) {
+    const ns = lat >= 0 ? 'N' : 'S';
+    const ew = lng >= 0 ? 'E' : 'W';
+    return `${Math.abs(lat).toFixed(4)}° ${ns}, ${Math.abs(lng).toFixed(4)}° ${ew}`;
+  }
+  return 'Location recorded';
+}

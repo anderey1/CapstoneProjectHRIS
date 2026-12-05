@@ -32,3 +32,21 @@ export function useLocationEvents({ school = '', date = '', status = '', page = 
     placeholderData: prev => prev,
   });
 }
+
+export function useEmployeeLocationTrail(employeeId, enabled = false) {
+  return useQuery({
+    queryKey: [QUERY_KEYS.LOCATION_EVENTS, 'trail', employeeId],
+    enabled: Boolean(enabled && employeeId),
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.get('locations/events/', {
+        params: { employee: employeeId, page: 1 },
+        signal,
+      });
+      const rows = Array.isArray(data) ? data : data?.results || [];
+      return rows
+        .filter((ev) => ev.latitude != null && ev.longitude != null)
+        .reverse();
+    },
+  });
+}

@@ -31,8 +31,9 @@ export default function FacilityMap() {
   const isPrincipal = !user?.is_superuser && user?.role === 'PRINCIPAL';
 
   const [schoolFilter, setSchoolFilter] = useState('');
+  const [polygonFilterSchoolId, setPolygonFilterSchoolId] = useState(null);
   const [statusFilter, setStatusFilter] = useState('');
-  const [liveOnly, setLiveOnly] = useState(false);
+  const [showOfflinePins, setShowOfflinePins] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [inspectorTab, setInspectorTab] = useState('roster');
   const [eventDate, setEventDate] = useState('');
@@ -58,20 +59,38 @@ export default function FacilityMap() {
 
   const schools = useMemo(() => monitorQuery.data?.schools || [], [monitorQuery.data]);
   const employees = useMemo(() => monitorQuery.data?.employees || [], [monitorQuery.data]);
-  const liveCount = useMemo(
-    () => employees.filter((e) => e.location?.signal_state === 'live').length,
+  const offlineWithPinCount = useMemo(
+    () =>
+      employees.filter(
+        (e) =>
+          e.location?.signal_state !== 'live'
+          && e.location?.latitude != null
+          && e.location?.longitude != null,
+      ).length,
     [employees],
   );
-  const visibleEmployees = useMemo(
-    () => (liveOnly ? employees.filter((e) => e.location?.signal_state === 'live') : employees),
-    [employees, liveOnly],
-  );
+  const visibleEmployees = useMemo(() => {
+    const scoped = polygonFilterSchoolId != null
+      ? employees.filter(
+          (e) =>
+            e.location?.signal_state === 'live'
+            && Number(e.location?.detected_school) === Number(polygonFilterSchoolId),
+        )
+      : employees;
+    const rank = (e) => {
+      if (e.location?.signal_state === 'live') return 0;
+      if (e.location?.signal_state === 'offline' || e.location?.signal_state === 'stale') return 1;
+      return 2;
+    };
+    return [...scoped].sort((a, b) => rank(a) - rank(b));
+  }, [employees, polygonFilterSchoolId]);
   const summary = monitorQuery.data?.summary || {
     total: 0,
     in_facility: 0,
     other_school: 0,
     outside_facility: 0,
     location_off: 0,
+    offline: 0,
     no_record: 0,
     flagged: 0,
   };
@@ -86,6 +105,11 @@ export default function FacilityMap() {
     [schools, selectedSchoolId],
   );
 
+  const polygonFilterSchool = useMemo(
+    () => (polygonFilterSchoolId != null ? schools.find((s) => s.id === polygonFilterSchoolId) || null : null),
+    [schools, polygonFilterSchoolId],
+  );
+
   const primaryPolygonSchool = useMemo(
     () =>
       schools.find((s) => String(s.id) === String(schoolFilter))
@@ -98,7 +122,7 @@ export default function FacilityMap() {
   const eventsData = eventsQuery.data;
   const eventRows = eventsData?.results || [];
   const totalEventPages = Math.max(1, Math.ceil((eventsData?.count || 0) / 20));
-  const hasActiveFilters = Boolean(schoolFilter || statusFilter || searchTerm || liveOnly);
+  const hasActiveFilters = Boolean(schoolFilter || polygonFilterSchoolId != null || statusFilter || searchTerm || showOfflinePins);
 
   function nextFocus(payload) {
     focusSeqRef.current += 1;
@@ -130,6 +154,7 @@ export default function FacilityMap() {
   function clearAllSelections() {
     setSelectedEmployeeId(null);
     setSelectedSchoolId(null);
+    setPolygonFilterSchoolId(null);
     setSelectedEvent(null);
   }
 
@@ -151,9 +176,14 @@ export default function FacilityMap() {
 
   function handleSelectSchool(school) {
     if (!school) return;
+    if (!isPrincipal && schoolFilter) {
+      setSchoolFilter('');
+    }
     setSelectedSchoolId(school.id);
+    setPolygonFilterSchoolId(school.id);
     setSelectedEmployeeId(null);
     setSelectedEvent(null);
+    setInspectorTab('roster');
     focusSchool(school);
   }
 
@@ -171,6 +201,7 @@ export default function FacilityMap() {
 
   function handleSchoolChange(value) {
     setSchoolFilter(value);
+    setPolygonFilterSchoolId(null);
     setEventPage(1);
     if (value) {
       const found = schools.find((s) => String(s.id) === String(value));
@@ -180,8 +211,10 @@ export default function FacilityMap() {
 
   function resetFilters() {
     setSchoolFilter('');
+    setPolygonFilterSchoolId(null);
+    setSelectedSchoolId(null);
     setStatusFilter('');
-    setLiveOnly(false);
+    setShowOfflinePins(false);
     setSearchTerm('');
     setEventPage(1);
   }
@@ -209,10 +242,17 @@ export default function FacilityMap() {
       activeClass: 'border-red-500 bg-red-50 text-red-900',
     },
     {
-      key: 'unverified',
-      label: 'Off / No signal',
-      count: summary.location_off + summary.no_record,
-      dot: 'bg-slate-500',
+      key: 'location_off',
+      label: 'GPS off',
+      count: summary.location_off,
+      dot: 'bg-red-500',
+      activeClass: 'border-red-400 bg-red-50 text-red-900',
+    },
+    {
+      key: 'offline',
+      label: 'Offline',
+      count: (summary.offline || 0) + (summary.no_record || 0),
+      dot: 'bg-slate-400',
       activeClass: 'border-slate-700 bg-slate-100 text-slate-900',
     },
   ];
@@ -262,20 +302,21 @@ export default function FacilityMap() {
           })}
           <button
             type="button"
-            aria-pressed={liveOnly}
-            onClick={() => setLiveOnly((prev) => !prev)}
+            aria-pressed={showOfflinePins}
+            onClick={() => setShowOfflinePins((prev) => !prev)}
+            title="Overlay muted pins for offline employees' last known locations"
             className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
-              liveOnly
-                ? 'border-emerald-600 bg-emerald-600 text-white'
+              showOfflinePins
+                ? 'border-slate-700 bg-slate-700 text-white'
                 : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:bg-slate-100'
             }`}
           >
             <span
-              className={`h-2 w-2 rounded-full ${liveOnly ? 'bg-white' : 'bg-emerald-500 animate-pulse'}`}
+              className={`h-2 w-2 rounded-full border ${showOfflinePins ? 'border-white bg-slate-400' : 'border-slate-400 bg-transparent'}`}
               aria-hidden="true"
             />
-            <span>Live only</span>
-            <span className="font-bold tabular-nums">{monitorQuery.isPending ? '—' : liveCount}</span>
+            <span>Last known</span>
+            <span className="font-bold tabular-nums">{monitorQuery.isPending ? '—' : offlineWithPinCount}</span>
           </button>
         </div>
 
@@ -346,6 +387,8 @@ export default function FacilityMap() {
               selectedEvent={selectedEvent}
               focusTarget={focusTarget}
               isPrincipal={isPrincipal}
+              showOfflinePins={showOfflinePins}
+              isPolygonFiltered={polygonFilterSchoolId != null && selectedSchool?.id === polygonFilterSchoolId}
               onSelectEmployee={(emp) => {
                 setSelectedEmployeeId(emp.id);
                 setSelectedSchoolId(null);
@@ -402,26 +445,45 @@ export default function FacilityMap() {
             </div>
 
             {inspectorTab === 'roster' ? (
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-                  <input
-                    type="search"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Search personnel or school..."
-                    aria-label="Search personnel or school"
-                    className="input input-bordered input-sm h-8 min-h-8 w-full pl-8 text-xs bg-slate-50/60 focus:bg-white"
-                  />
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                    <input
+                      type="search"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder="Search personnel or school..."
+                      aria-label="Search personnel or school"
+                      className="input input-bordered input-sm h-8 min-h-8 w-full pl-8 text-xs bg-slate-50/60 focus:bg-white"
+                    />
+                  </div>
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="btn btn-ghost btn-xs text-[11px] text-slate-500"
+                    >
+                      Reset
+                    </button>
+                  )}
                 </div>
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    className="btn btn-ghost btn-xs text-[11px] text-slate-500"
-                  >
-                    Reset
-                  </button>
+                {polygonFilterSchool && (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/20 bg-blue-50/70 px-2.5 py-1.5 text-[11px] text-primary">
+                    <span className="truncate font-medium">
+                      Inside {polygonFilterSchool.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPolygonFilterSchoolId(null);
+                        setSelectedSchoolId(null);
+                      }}
+                      className="shrink-0 font-semibold underline hover:text-secondary"
+                    >
+                      Clear
+                    </button>
+                  </div>
                 )}
               </div>
             ) : (
@@ -486,7 +548,17 @@ export default function FacilityMap() {
                 visibleEmployees.map((emp) => {
                   const meta = getLocationStatusMeta(emp.location.status);
                   const isSelected = emp.id === selectedEmployeeId;
+                  const isLive = emp.location?.signal_state === 'live';
                   const hasPin = emp.location?.latitude != null && emp.location?.longitude != null;
+                  const subtitle = emp.location.status === 'other_school' && emp.location.detected_school_name
+                    ? `At ${emp.location.detected_school_name}`
+                    : emp.location.status === 'offline'
+                      ? emp.location.signal_state === 'offline'
+                        ? `Signed out${emp.location.detected_school_name ? ` · Last at ${emp.location.detected_school_name}` : ''}`
+                        : `No signal${emp.location.detected_school_name ? ` · Last at ${emp.location.detected_school_name}` : ''}`
+                      : emp.location.status === 'location_off' || emp.location.status === 'no_record'
+                        ? formatErrorCode(emp.location.location_error)
+                        : emp.school_name || 'Unassigned';
                   return (
                     <button
                       key={emp.id}
@@ -498,12 +570,14 @@ export default function FacilityMap() {
                     >
                       <div className="relative shrink-0">
                         <div
-                          className="flex h-9 w-9 items-center justify-center rounded-full text-[11px] font-bold text-white shadow-xs"
+                          className={`flex h-9 w-9 items-center justify-center rounded-full text-[11px] font-bold text-white shadow-xs ${
+                            isLive ? '' : 'opacity-70'
+                          }`}
                           style={{ backgroundColor: meta.pinColor }}
                         >
                           {getInitials(emp)}
                         </div>
-                        {emp.location.signal_state === 'live' && (
+                        {isLive && (
                           <span
                             className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500"
                             title="Live ping"
@@ -519,18 +593,18 @@ export default function FacilityMap() {
                           </span>
                         </div>
                         <p className="truncate text-[11px] text-slate-500">{emp.position}</p>
-                        <p className="mt-1 truncate text-[11px] text-slate-600">
-                          {emp.location.status === 'other_school' && emp.location.detected_school_name
-                            ? `At ${emp.location.detected_school_name}`
-                            : emp.location.status === 'location_off' || emp.location.status === 'no_record'
-                              ? formatErrorCode(emp.location.location_error)
-                              : emp.school_name || 'Unassigned'}
-                        </p>
+                        <p className="mt-1 truncate text-[11px] text-slate-600">{subtitle}</p>
                         <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
-                          <span className="tabular-nums">{formatRelativeTime(emp.location.last_ping_at)}</span>
+                          <span className="tabular-nums">
+                            {isLive
+                              ? formatRelativeTime(emp.location.last_ping_at)
+                              : emp.location.last_ping_at
+                                ? `Last seen ${formatRelativeTime(emp.location.last_ping_at)}`
+                                : 'Never reported'}
+                          </span>
                           <span className="inline-flex items-center gap-0.5 font-semibold text-primary">
                             <MapPin size={10} aria-hidden="true" />
-                            {hasPin ? 'Locate' : 'School'}
+                            {hasPin ? (isLive ? 'Locate' : 'Last seen') : 'School'}
                           </span>
                         </div>
                       </div>
@@ -586,9 +660,13 @@ export default function FacilityMap() {
                             ? `Entered ${ev.detected_school_name}`
                             : ev.status === 'in_facility' && ev.detected_school_name
                               ? `Inside ${ev.detected_school_name}`
-                              : ev.status === 'location_off'
-                                ? formatErrorCode(ev.location_error)
-                                : 'Outside all school polygons'}
+                              : ev.status === 'offline'
+                                ? ev.location_error === 'signed_out'
+                                  ? 'Signed out of session'
+                                  : 'Went offline'
+                                : ev.status === 'location_off'
+                                  ? formatErrorCode(ev.location_error)
+                                  : 'Outside all school polygons'}
                         </p>
                         <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
                           <span className="tabular-nums">

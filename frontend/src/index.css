@@ -261,6 +261,12 @@ aside.bg-deped-navy :focus-visible {
   box-shadow: 0 0 0 4px rgba(0, 56, 168, 0.28), 0 6px 16px rgba(15, 23, 42, 0.38);
 }
 
+.facility-pin-shell[data-offline="true"] {
+  opacity: 0.72;
+  border: 2px dashed rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.24);
+}
+
 .facility-pin-pulse {
   position: absolute;
   inset: -4px;

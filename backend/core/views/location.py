@@ -15,7 +15,7 @@ from core.serializers import (
     SchoolMapSerializer,
     serialize_monitor_employee,
 )
-from core.services.location_tracking import record_location_ping
+from core.services.location_tracking import mark_employee_offline, record_location_ping
 
 
 class IsFacilityMonitorRole(BaseRolePermission):
@@ -82,6 +82,15 @@ class FacilityLocationViewSet(viewsets.ViewSet):
             'assigned_school': SchoolMapSerializer(employee.school).data if employee.school_id else None,
         })
 
+    @action(detail=False, methods=['post'], url_path='offline')
+    def offline(self, request):
+        employee = getattr(request.user, 'employee_profile', None)
+        if employee is None:
+            return Response({'status': 'offline', 'event_recorded': False})
+
+        _, event_created = mark_employee_offline(employee)
+        return Response({'status': 'offline', 'event_recorded': event_created})
+
     @action(detail=False, methods=['get'], url_path='me')
     def me(self, request):
         employee = getattr(request.user, 'employee_profile', None)
@@ -118,6 +127,7 @@ class FacilityLocationViewSet(viewsets.ViewSet):
             'other_school': 0,
             'outside_facility': 0,
             'location_off': 0,
+            'offline': 0,
             'no_record': 0,
             'flagged': 0,
         }
@@ -135,8 +145,10 @@ class FacilityLocationViewSet(viewsets.ViewSet):
         filtered = serialized_all
         if status_filter == 'flagged':
             filtered = [r for r in filtered if r['location']['is_flagged']]
+        elif status_filter == 'offline':
+            filtered = [r for r in filtered if r['location']['status'] in ('offline', 'no_record')]
         elif status_filter == 'unverified':
-            filtered = [r for r in filtered if r['location']['status'] in ('location_off', 'no_record')]
+            filtered = [r for r in filtered if r['location']['status'] in ('location_off', 'offline', 'no_record')]
         elif status_filter:
             filtered = [r for r in filtered if r['location']['status'] == status_filter]
 

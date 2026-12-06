@@ -27,6 +27,13 @@ export const LOCATION_STATUS_META = {
     dotClass: 'bg-red-600',
     pinColor: '#b91c1c',
   },
+  offline: {
+    label: 'Offline',
+    shortLabel: 'Offline',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-300',
+    dotClass: 'bg-slate-400',
+    pinColor: '#64748b',
+  },
   no_record: {
     label: 'No Signal',
     shortLabel: 'No Signal',
@@ -65,6 +72,8 @@ export function formatErrorCode(code) {
       return 'Browser does not support GPS';
     case 'no_ping_yet':
       return 'No location reported yet';
+    case 'signed_out':
+      return 'Signed out';
     default:
       return code ? code.replace(/_/g, ' ') : 'Location disabled';
   }

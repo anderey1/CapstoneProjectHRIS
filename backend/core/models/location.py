@@ -8,6 +8,7 @@ class LocationStatus(models.TextChoices):
     OTHER_SCHOOL = 'other_school', 'At Another School'
     OUTSIDE_FACILITY = 'outside_facility', 'Outside Facility'
     LOCATION_OFF = 'location_off', 'Location Off'
+    OFFLINE = 'offline', 'Offline'
 
 
 class MatchMethod(models.TextChoices):
@@ -30,6 +31,7 @@ class EmployeeLocationStatus(models.Model):
         db_index=True,
     )
     is_flagged = models.BooleanField(default=True, db_index=True)
+    is_online = models.BooleanField(default=True, db_index=True)
     match_method = models.CharField(
         max_length=16,
         choices=MatchMethod.choices,

@@ -5,7 +5,7 @@ from rest_framework import serializers
 
 from core.models import EmployeeLocationEvent, EmployeeLocationStatus, School
 
-STALE_MINUTES = 5
+STALE_MINUTES = 3
 
 
 class LocationPingInputSerializer(serializers.Serializer):
@@ -54,6 +54,8 @@ class EmployeeLocationStatusSerializer(serializers.ModelSerializer):
     def get_signal_state(self, obj):
         if not obj.last_ping_at:
             return 'never'
+        if not obj.is_online:
+            return 'offline'
         if timezone.now() - obj.last_ping_at <= timedelta(minutes=STALE_MINUTES):
             return 'live'
         return 'stale'
@@ -63,6 +65,7 @@ class EmployeeLocationStatusSerializer(serializers.ModelSerializer):
         fields = [
             'status',
             'is_flagged',
+            'is_online',
             'match_method',
             'latitude',
             'longitude',
@@ -113,10 +116,16 @@ def serialize_monitor_employee(emp):
     loc = getattr(emp, 'location_status', None)
     if loc is not None:
         loc_data = EmployeeLocationStatusSerializer(loc).data
+        loc_data['last_status'] = loc.status
+        if loc_data['signal_state'] in ('offline', 'stale'):
+            loc_data['status'] = 'offline'
+            loc_data['is_flagged'] = False
     else:
         loc_data = {
             'status': 'no_record',
-            'is_flagged': True,
+            'last_status': None,
+            'is_flagged': False,
+            'is_online': False,
             'match_method': 'none',
             'latitude': None,
             'longitude': None,

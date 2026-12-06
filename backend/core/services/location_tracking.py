@@ -61,13 +61,15 @@ def record_location_ping(
         .first()
     )
 
-    previous_status = existing.status if existing else ''
+    was_offline = existing is not None and not existing.is_online
+    previous_status = LocationStatus.OFFLINE if was_offline else (existing.status if existing else '')
     prev_school_id = existing.detected_school_id if existing else None
     new_school_id = detected_school.pk if detected_school else None
     prev_date = timezone.localdate(existing.last_ping_at) if existing else None
 
     state_changed = (
         existing is None
+        or was_offline
         or existing.status != status
         or prev_school_id != new_school_id
     )
@@ -78,6 +80,7 @@ def record_location_ping(
             employee=employee,
             status=status,
             is_flagged=is_flagged,
+            is_online=True,
             match_method=match_method,
             latitude=lat_dec,
             longitude=lng_dec,
@@ -90,6 +93,7 @@ def record_location_ping(
     else:
         existing.status = status
         existing.is_flagged = is_flagged
+        existing.is_online = True
         existing.match_method = match_method
         existing.latitude = lat_dec
         existing.longitude = lng_dec
@@ -121,3 +125,37 @@ def record_location_ping(
         event_created = True
 
     return status_obj, event_created
+
+
+@transaction.atomic
+def mark_employee_offline(employee):
+    """Mark an employee's live location status offline on logout and record an offline event."""
+    now = timezone.now()
+    existing = (
+        EmployeeLocationStatus.objects
+        .select_for_update()
+        .filter(employee=employee)
+        .first()
+    )
+    if existing is None or not existing.is_online:
+        return existing, False
+
+    previous_status = existing.status
+    existing.is_online = False
+    existing.save(update_fields=['is_online', 'updated_at'])
+
+    EmployeeLocationEvent.objects.create(
+        employee=employee,
+        status=LocationStatus.OFFLINE,
+        previous_status=previous_status,
+        is_flagged=False,
+        match_method=MatchMethod.NONE,
+        latitude=existing.latitude,
+        longitude=existing.longitude,
+        accuracy_meters=existing.accuracy_meters,
+        assigned_school=employee.school,
+        detected_school=existing.detected_school,
+        location_error='signed_out',
+        recorded_at=now,
+    )
+    return existing, True

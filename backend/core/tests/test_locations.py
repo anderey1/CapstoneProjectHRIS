@@ -1,4 +1,6 @@
+from datetime import timedelta
 from decimal import Decimal
+from django.utils import timezone
 import pytest
 from rest_framework.test import APIClient
 
@@ -389,3 +391,86 @@ def test_unassigned_employee_and_invalid_coords(hr_user, west1_school):
     mon = _auth_client(hr_user).get('/api/locations/monitor/')
     assert mon.status_code == 200
     assert any(e['id'] == emp.id and e['school_name'] is None for e in mon.data['employees'])
+
+
+@pytest.mark.django_db
+def test_offline_endpoint_marks_employee_offline_and_records_event(hr_user, west1_teacher):
+    teacher_client = _auth_client(west1_teacher.user)
+    hr_client = _auth_client(hr_user)
+
+    # 1. Teacher pings inside West 1 -> live & counted in in_facility
+    ping_res = teacher_client.post(
+        '/api/locations/ping/',
+        {'location_enabled': True, 'latitude': 13.934901, 'longitude': 121.605311},
+        format='json',
+    )
+    assert ping_res.status_code == 200
+    assert ping_res.data['location']['signal_state'] == 'live'
+
+    mon_live = hr_client.get('/api/locations/monitor/')
+    assert mon_live.status_code == 200
+    assert mon_live.data['summary']['in_facility'] == 1
+    assert mon_live.data['summary']['offline'] == 0
+
+    # 2. Teacher logs out -> POST /api/locations/offline/
+    off_res = teacher_client.post('/api/locations/offline/')
+    assert off_res.status_code == 200
+    assert off_res.data['status'] == 'offline'
+    assert off_res.data['event_recorded'] is True
+
+    # Calling offline again is idempotent (no duplicate event)
+    off_res_2 = teacher_client.post('/api/locations/offline/')
+    assert off_res_2.status_code == 200
+    assert off_res_2.data['event_recorded'] is False
+
+    # Monitor shows offline, preserves last coords & last_status, and excludes from in_facility
+    mon_off = hr_client.get('/api/locations/monitor/')
+    assert mon_off.status_code == 200
+    assert mon_off.data['summary']['in_facility'] == 0
+    assert mon_off.data['summary']['offline'] == 1
+    emp_row = next(e for e in mon_off.data['employees'] if e['id'] == west1_teacher.id)
+    assert emp_row['location']['status'] == 'offline'
+    assert emp_row['location']['signal_state'] == 'offline'
+    assert emp_row['location']['last_status'] == 'in_facility'
+    assert emp_row['location']['is_flagged'] is False
+    assert emp_row['location']['latitude'] is not None
+
+    # Offline event recorded in history
+    events = EmployeeLocationEvent.objects.filter(employee=west1_teacher, status='offline')
+    assert events.count() == 1
+    assert events.first().location_error == 'signed_out'
+
+    # 3. Teacher logs back in and pings -> returns live and logs return event
+    back_res = teacher_client.post(
+        '/api/locations/ping/',
+        {'location_enabled': True, 'latitude': 13.934901, 'longitude': 121.605311},
+        format='json',
+    )
+    assert back_res.status_code == 200
+    assert back_res.data['location']['signal_state'] == 'live'
+    assert back_res.data['location']['is_online'] is True
+    assert back_res.data['event_recorded'] is True
+
+
+@pytest.mark.django_db
+def test_stale_ping_treated_as_offline_in_monitor(hr_user, west1_teacher):
+    teacher_client = _auth_client(west1_teacher.user)
+    teacher_client.post(
+        '/api/locations/ping/',
+        {'location_enabled': True, 'latitude': 13.934901, 'longitude': 121.605311},
+        format='json',
+    )
+
+    # Backdate last_ping_at past STALE_MINUTES (3 min)
+    EmployeeLocationStatus.objects.filter(employee=west1_teacher).update(
+        last_ping_at=timezone.now() - timedelta(minutes=5),
+    )
+
+    mon = _auth_client(hr_user).get('/api/locations/monitor/')
+    assert mon.status_code == 200
+    assert mon.data['summary']['in_facility'] == 0
+    assert mon.data['summary']['offline'] == 1
+    emp_row = next(e for e in mon.data['employees'] if e['id'] == west1_teacher.id)
+    assert emp_row['location']['status'] == 'offline'
+    assert emp_row['location']['signal_state'] == 'stale'
+    assert emp_row['location']['last_status'] == 'in_facility'

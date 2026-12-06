@@ -74,22 +74,31 @@ function getSchoolAnchorLngLat(school) {
 
 function createAvatarPinElement(emp, color, isSelected) {
   const meta = getLocationStatusMeta(emp.location.status);
+  const isLive = emp.location?.signal_state === 'live';
   const wrapper = document.createElement('button');
   wrapper.type = 'button';
   wrapper.className = 'facility-avatar-pin cursor-pointer focus-visible:outline-2 focus-visible:outline-primary';
-  wrapper.setAttribute('aria-label', `${emp.full_name} — ${meta.label}`);
+  wrapper.setAttribute(
+    'aria-label',
+    isLive
+      ? `${emp.full_name} — ${meta.label}`
+      : `${emp.full_name} — Offline (last seen ${formatRelativeTime(emp.location?.last_ping_at)})`,
+  );
 
   const tooltip = document.createElement('div');
   tooltip.className = 'facility-pin-tooltip';
-  tooltip.textContent = `${emp.full_name} · ${meta.shortLabel}`;
+  tooltip.textContent = isLive
+    ? `${emp.full_name} · ${meta.shortLabel}`
+    : `${emp.full_name} · Offline (${formatRelativeTime(emp.location?.last_ping_at)})`;
   wrapper.appendChild(tooltip);
 
   const shell = document.createElement('div');
   shell.className = 'facility-pin-shell';
   shell.dataset.selected = String(isSelected);
+  shell.dataset.offline = String(!isLive);
   shell.style.background = color;
 
-  if (emp.location?.signal_state === 'live') {
+  if (isLive) {
     const pulse = document.createElement('span');
     pulse.className = 'facility-pin-pulse';
     pulse.style.background = color;
@@ -198,6 +207,8 @@ export default function FacilityMapCanvas({
   selectedEvent = null,
   focusTarget = null,
   isPrincipal = false,
+  showOfflinePins = false,
+  isPolygonFiltered = false,
   onSelectEmployee,
   onSelectSchool,
   onFilterToSchool,
@@ -252,10 +263,17 @@ export default function FacilityMapCanvas({
 
   const placedEmployees = useMemo(() => {
     const mappable = employees.filter(
-      (emp) => emp.location?.latitude != null && emp.location?.longitude != null,
+      (emp) =>
+        emp.location?.latitude != null
+        && emp.location?.longitude != null
+        && (
+          emp.location?.signal_state === 'live'
+          || showOfflinePins
+          || emp.id === selectedEmployee?.id
+        ),
     );
     return spreadCollidingPositions(mappable);
-  }, [employees]);
+  }, [employees, showOfflinePins, selectedEmployee?.id]);
 
   const schoolsFeatureCollection = useMemo(
     () => buildSchoolsFeatureCollection(schools),
@@ -956,9 +974,13 @@ export default function FacilityMapCanvas({
                 GeoJSON Verified
               </span>
             )}
-            {selectedEmployee.location.signal_state === 'live' && (
+            {selectedEmployee.location.signal_state === 'live' ? (
               <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                 Live
+              </span>
+            ) : (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                {selectedEmployee.location.signal_state === 'offline' ? 'Signed out' : 'Last known'}
               </span>
             )}
           </div>
@@ -970,6 +992,11 @@ export default function FacilityMapCanvas({
                 <strong className="font-semibold text-slate-700">Assigned:</strong> {selectedEmployee.school_name || 'Unassigned'}
               </span>
             </div>
+            {selectedEmployee.location.status === 'offline' && selectedEmployee.location.last_status && (
+              <div className="truncate pl-4 text-slate-500">
+                Last status: <strong className="font-medium text-slate-700">{getLocationStatusMeta(selectedEmployee.location.last_status).label}</strong>
+              </div>
+            )}
             {selectedEmployee.location.detected_school_name && selectedEmployee.location.status === 'other_school' && (
               <div className="truncate pl-4 font-medium text-amber-800">
                 Currently at {selectedEmployee.location.detected_school_name}
@@ -1000,7 +1027,11 @@ export default function FacilityMapCanvas({
             )}
             <div className="flex items-center gap-1.5 text-slate-500">
               <Clock size={12} className="shrink-0 text-slate-400" aria-hidden="true" />
-              <span>Updated {formatRelativeTime(selectedEmployee.location.last_ping_at)}</span>
+              <span>
+                {selectedEmployee.location.signal_state === 'live'
+                  ? `Updated ${formatRelativeTime(selectedEmployee.location.last_ping_at)}`
+                  : `Last seen ${formatRelativeTime(selectedEmployee.location.last_ping_at)}`}
+              </span>
             </div>
           </div>
 
@@ -1084,7 +1115,7 @@ export default function FacilityMapCanvas({
             </div>
             <div className="rounded-lg bg-slate-100 px-2 py-1.5">
               <div className="text-sm font-bold tabular-nums text-slate-700">{selectedSchoolStats.unverified}</div>
-              <div className="text-[10px] font-medium text-slate-500">No signal</div>
+              <div className="text-[10px] font-medium text-slate-500">Offline</div>
             </div>
           </div>
 
@@ -1104,14 +1135,25 @@ export default function FacilityMapCanvas({
               Zoom to zone
             </button>
             {!isPrincipal && (
-              <button
-                type="button"
-                onClick={() => onFilterToSchool?.(selectedSchool.id)}
-                className="ml-auto inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-primary/90"
-              >
-                <Filter size={11} aria-hidden="true" />
-                Filter roster
-              </button>
+              isPolygonFiltered ? (
+                <button
+                  type="button"
+                  onClick={onClearSelection}
+                  className="ml-auto inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <X size={11} aria-hidden="true" />
+                  Show all
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onFilterToSchool?.(selectedSchool.id)}
+                  className="ml-auto inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-primary/90"
+                >
+                  <Filter size={11} aria-hidden="true" />
+                  Filter roster
+                </button>
+              )
             )}
           </div>
         </div>

@@ -1,12 +1,65 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Building2, Check, ChevronDown, MapPin } from 'lucide-react';
 
 export default function SchoolFilterCombobox({ schools = [], value = '', onChange }) {
   const [open, setOpen] = useState(false);
+  const [menuLayout, setMenuLayout] = useState({
+    style: { left: 0, top: '100%', marginTop: '6px', width: '300px' },
+    listMaxHeight: 288,
+  });
   const containerRef = useRef(null);
 
   const selected = schools.find((s) => String(s.id) === String(value)) || null;
   const polygonCount = schools.filter((s) => s.has_polygon).length;
+
+  useLayoutEffect(() => {
+    if (!open || !containerRef.current) return undefined;
+
+    const updatePosition = () => {
+      const el = containerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const margin = 12;
+      const width = Math.min(300, vw - margin * 2);
+
+      const style = { width: `${width}px` };
+
+      // Dynamically adapt horizontal anchor so dropdown never overflows left or right
+      if (rect.left + width <= vw - margin) {
+        style.left = '0px';
+      } else if (rect.right - width >= margin) {
+        style.right = '0px';
+      } else {
+        style.left = `${Math.round(margin - rect.left)}px`;
+      }
+
+      // Dynamically adapt vertical direction & max height to available viewport space
+      const spaceBelow = vh - rect.bottom - margin;
+      const spaceAbove = rect.top - margin;
+      const openUp = spaceBelow < 240 && spaceAbove > spaceBelow;
+      if (openUp) {
+        style.bottom = '100%';
+        style.marginBottom = '6px';
+      } else {
+        style.top = '100%';
+        style.marginTop = '6px';
+      }
+
+      const availableHeight = (openUp ? spaceAbove : spaceBelow) - 48;
+      const listMaxHeight = Math.max(140, Math.min(288, Math.floor(availableHeight)));
+      setMenuLayout({ style, listMaxHeight });
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -56,7 +109,8 @@ export default function SchoolFilterCombobox({ schools = [], value = '', onChang
         <div
           role="listbox"
           aria-label="Schools"
-          className="absolute left-0 top-full z-40 mt-1.5 w-[min(300px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl ring-1 ring-slate-900/5"
+          style={menuLayout.style}
+          className="absolute z-40 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl ring-1 ring-slate-900/5"
         >
           <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-3 py-2 text-[11px] text-slate-500">
             <span className="font-semibold text-slate-700">DepEd Schools &amp; Offices</span>
@@ -65,7 +119,10 @@ export default function SchoolFilterCombobox({ schools = [], value = '', onChang
             </span>
           </div>
 
-          <div className="max-h-72 overflow-y-auto p-1.5 space-y-0.5">
+          <div
+            style={{ maxHeight: `${menuLayout.listMaxHeight}px` }}
+            className="overflow-y-auto p-1.5 space-y-0.5"
+          >
             <button
               type="button"
               role="option"

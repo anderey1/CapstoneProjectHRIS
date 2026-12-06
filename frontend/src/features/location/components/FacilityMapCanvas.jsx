@@ -207,7 +207,6 @@ export default function FacilityMapCanvas({
   selectedEvent = null,
   focusTarget = null,
   isPrincipal = false,
-  showOfflinePins = false,
   isPolygonFiltered = false,
   onSelectEmployee,
   onSelectSchool,
@@ -268,12 +267,11 @@ export default function FacilityMapCanvas({
         && emp.location?.longitude != null
         && (
           emp.location?.signal_state === 'live'
-          || showOfflinePins
           || emp.id === selectedEmployee?.id
         ),
     );
     return spreadCollidingPositions(mappable);
-  }, [employees, showOfflinePins, selectedEmployee?.id]);
+  }, [employees, selectedEmployee?.id]);
 
   const schoolsFeatureCollection = useMemo(
     () => buildSchoolsFeatureCollection(schools),
